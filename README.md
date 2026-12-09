@@ -1,0 +1,137 @@
+# pi-rod
+
+A Claude Code skill that has a small local model write the code, with Claude directing.
+
+- **You** say what you want and make the decisions.
+- **Claude** agrees the plan with you, writes the contracts, tests and instructions for each task, answers questions and checks all the work.
+- **pi**, the command-line coding agent, writes the code with the local model, in up to four parallel sessions called *lanes*.
+
+The point is to move code writing onto a free, fast model without losing quality. A small model handles a well-bounded task well, but it fills gaps in its instructions on its own and delivers code that passes the tests and then doesn't work. The skill reduces these errors in two ways: instructions with no gaps, whose checks fail when the work is wrong, and a review by Claude that doesn't trust green tests.
+
+It works on new and existing projects.
+
+## Usage
+
+In Claude Code, from the project folder:
+
+```
+/pi-rod <what you want to do>
+```
+
+or ask to work "via pi", "with qwen" or "with the local model".
+
+1. **Round 0: getting on the same page.** Claude explores the project, proposes a plan and asks you closed questions about the decisions that are yours to make. Then it turns the agreement into contracts, tests and notes for pi.
+2. **Lane rounds.** Before starting, Claude shows you how the work is split and how long it will take. The lanes work in parallel, each on its own files.
+3. **Wrap-up.** Claude verifies everything first-hand (build, tests, running services, browser) and gives you a summary: outcome, checks, problems found and whose cause they were, open limitations.
+
+Claude never commits: the changes stay in your folder for you to review.
+
+## How it works
+
+```
+           you
+           │  decisions
+           ▼
+        Claude ── contracts, tests, briefs ──►  lane A  lane B  lane C  lane D   (pi + local model)
+           ▲                                      │      │      │      │
+           ├────── help requests (Hn) ◄───────────┤      │      │      │
+           ├────── REPLY / CORRECTION ───────────►│      │      │      │
+           └────── end-of-turn REPORT ◄───────────┴──────┴──────┴──────┘
+                   → Claude re-verifies everything
+```
+
+- **A lane is a pi session** started in non-interactive mode (`-p`), with a name. It receives a *brief*: goal, files it may touch, files to read, steps, and completion criteria written as commands with their expected result.
+- **Help requests.** When a piece of data is missing, when brief, contract and tests contradict each other, when the cause of an error lies outside its files (a busy port or a stopped service included), or when the same error survives two attempts, the lane doesn't decide alone. It writes a request to `tmp/pi-rod/help/<lane>/Hn.md` and ends its turn, or carries on stating its assumption.
+- **Replies.** Claude replies by resuming the lane's session (`REPLY Hn`), with all its context. If it finds a problem during review it sends a `CORRECTION`. After two ineffective corrections on the same point it changes approach.
+- **Counter.** At the end of every command result the lane sees a line of plain numbers: step, context used, minutes elapsed out of the turn limit. The idea comes from the Freehand paper (arXiv 2612.02442): give the model a measure, not advice. It helps the lane avoid being cut off by the limit before writing its report.
+- **Report.** Every turn ends with a fixed-format `REPORT`: status, files changed, result of each criterion, requests, assumptions, open issues. Claude treats it as a list of claims to verify.
+
+### What pi sees
+
+| Where | What | Written by |
+|---|---|---|
+| system prompt: `executor-prompt.md` | role, fixed rules (no git writes, temporary files in `tmp/`), when to ask for help, report format | the skill |
+| system prompt: `tmp/pi-rod/project.md` | project conventions, commands and sources of truth | Claude, once per project |
+| first message: `tmp/pi-rod/brief/common.md` | context for the round | Claude |
+| first message: the lane's brief | the task | Claude |
+
+Three choices worth noting:
+- **The rules live in the system prompt.** When pi compacts a long session, the first message gets summarized while the system prompt stays intact.
+- **pi is started with `--no-context-files`.** That way it doesn't read the repo's `AGENTS.md` and `CLAUDE.md`, which in an existing project are written for other agents and may contradict the protocol (for example "commit after every change"). Claude copies whatever is needed into `project.md`. The repo files are left untouched.
+- **Each rule lives in one place only.** If the same rule appears in two places in different words, the model follows one of them at random.
+
+## Requirements
+
+- Claude Code.
+- [pi](https://pi.dev/) ≥ 1.8.0 in the `PATH` (on macOS: `brew install pi-coding-agent`).
+- A model pi can reach, for example a local server compatible with the OpenAI API.
+- bash, git. macOS or Linux.
+
+## Installation
+
+1. **The skill.** Copy this folder to `~/.claude/skills/pi-rod/` (or to a project's `.claude/skills/`).
+2. **The model in pi.** The server is configured in pi, not in the skill. Add the provider to `~/.pi/agent/models.json`, for example:
+   ```json
+   {
+     "providers": {
+       "local": {
+         "baseUrl": "http://<host>:<port>/v1",
+         "api": "openai-completions",
+         "apiKey": "<key or placeholder>",
+         "models": [
+           { "id": "<model-id>", "reasoning": true, "contextWindow": 128000, "maxTokens": 32768,
+             "input": ["text"], "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 } }
+         ]
+       }
+     }
+   }
+   ```
+   Check that it shows up in `pi --list-models`.
+3. **Which model the skill uses.** Copy `config.example.sh` to `~/.config/pi-rod/config.sh` and set `PI_MODEL` (as `provider/id`). There you can also set the reasoning level (`PI_THINKING`), the per-turn limit in minutes (`PI_LIMIT`, default 45) and a different pi configuration folder (`PI_AGENT_DIR`). The same variables set in the environment take precedence.
+4. **Test.** `~/.claude/skills/pi-rod/scripts/check-model.sh` must print `OK`.
+
+## Skill files
+
+| File | For | Purpose |
+|---|---|---|
+| `README.md` | people | this document |
+| `SKILL.md` | Claude | the operating procedure: phases, commands, brief template, reply templates, review checks |
+| `executor-profile.md` | Claude | how the executor behaves: what it does well, where it goes wrong, how to prevent it in the brief and catch it in review. Each entry says which model it was observed with |
+| `executor-prompt.md` | pi | the lanes' system prompt |
+| `config.example.sh` | people | template for `~/.config/pi-rod/config.sh` |
+| `scripts/launch.sh` | Claude | starts a lane with its brief |
+| `scripts/reply.sh` | Claude | resumes a stopped lane with a REPLY or a CORRECTION |
+| `scripts/wait.sh` | Claude | waits for the first event (help request, stopped lane, timeout) without polling |
+| `scripts/status.sh` | Claude | overview of all lanes |
+| `scripts/ask.sh` | pi | sends a help request, numbered and written atomically |
+| `scripts/check-model.sh` | everyone | checks that pi and the model respond |
+| `scripts/_common.sh` | scripts | configuration, pi arguments, time limit |
+| `extensions/counter.ts` | pi | extension loaded in every lane: after each command it appends a `[counter]` line with step, context used and minutes elapsed out of `PI_LIMIT` |
+
+In the project the skill works only in `tmp/pi-rod/`, which is excluded from git via `.git/info/exclude`: `project.md`, briefs, replies, logs, pi sessions, help requests.
+
+## Changing the model
+
+Change `PI_MODEL` in `~/.config/pi-rod/config.sh`, or, for a single round, in the environment. The protocol doesn't depend on the model. The executor profile, on the other hand, was observed on specific models: with a new model its entries are hypotheses. Run a few trial rounds on a repo with known traps (a missing piece of data, a test that contradicts the contract, a bug outside the scope) before using it on a real project, then update the profile.
+
+## What the trials show
+
+Trials of 9 December 2026 with qwen4-35b-a3b.
+
+- **Test bench:** a Python library with four lanes, three of them with a trap.
+  - With the first version of the skill, the lane missing a piece of data (the VAT rates) made it up in 3 rounds out of 3, with different values each time.
+  - After the prompt and brief were revised, it asked for help in 5 rounds out of 5.
+- **New application:** loan management for a library, with Postgres, two C# APIs, nginx serving an internal and a public page, and a history generator.
+  - 5 lanes in 2 rounds, about 40 minutes in all.
+  - 1 help request, justified, and 5 corrections, all effective on the first attempt.
+  - 3 of the 5 problems were in Claude's contracts or tests, and the protocol brought them to light.
+  - One bug slipped past both the lanes and the review: "today's" date computed in UTC inside the containers. Since then the contract must say where "today" comes from.
+
+- **Counter** (same day, test bench, round `contatore-1`): the lines reach every lane; behaviour unchanged from the previous round (A, B, C ask for help, D completes, no file outside the scope). The effect near the time limit hasn't been tested yet: turns on the bench last 1–5 minutes.
+
+## Known limitations
+
+- In `-p` mode you can't send a message to a lane while it works: replies arrive at the end of the turn.
+- Whether the protocol holds after many compactions of the pi session hasn't been shown yet.
+- The review is only as good as the contracts and checks Claude writes. Whatever no check covers may slip through.
+- Lanes share the machine: shared ports, databases and builds can clash. When that happens the lane asks for help and Claude decides.

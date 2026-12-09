@@ -1,0 +1,157 @@
+---
+name: pi-rod
+description: Directing pi lanes. Claude agrees the work with the user, writes contracts and briefs, answers help requests and verifies; the code is written by up to 4 parallel pi lanes running a local model. For new and existing projects. Use when the user asks to work "via pi", "with qwen", "with the local model", to delegate code writing to pi, or invokes /pi-rod.
+---
+
+# Directing pi lanes
+
+pi writes the code with the configured model. I agree with the user on what to do, write contracts and briefs, answer help requests and verify. The user decides. Quality depends on two things I own: briefs with no gaps, whose checks fail when the work is wrong, and a review that doesn't trust green.
+
+**Constraints that always apply:** no commit, push or PR unless explicitly asked; no Claude signature in commits; local only, never touching origin or upstream; new branches only if the user asks for them.
+
+**Language:** everything written for the lanes (`project.md`, briefs, replies, corrections) is in English, whatever language the user speaks.
+
+**Paths:** `$S` = `<this skill's folder>/scripts`. The working folder is `<repo>/tmp/pi-rod/`, with `project.md`, `brief/`, `replies/`, `log/`, `sessions/`, `sent/` and `help/<lane>/`.
+
+**What pi receives.** Each piece of information lives in one place only: briefs never repeat the help protocol or the report format.
+
+| Where | What | Who |
+|---|---|---|
+| system prompt: `executor-prompt.md` | role, fixed rules (git, `tmp/`), when and how to ask for help, REPORT format | the skill (fixed) |
+| system prompt: `tmp/pi-rod/project.md` | project conventions and commands | me, once per project |
+| first message: `tmp/pi-rod/brief/common.md` | context for the round | me, every round |
+| first message: the lane's brief | the task | me, for each lane |
+
+The repo's `AGENTS.md` and `CLAUDE.md` do **not** reach pi: the scripts use `--no-context-files`. Whatever the lanes need from them I copy into `project.md`.
+
+## 0. Setup
+
+1. `$S/check-model.sh` → `OK`. If it fails (missing configuration, 502, timeout) I stop and tell the user: the server is probably down, or `~/.config/pi-rod/config.sh` is missing (see README).
+2. `tmp/` must be ignored by git: if it isn't, I add `tmp/` to `.git/info/exclude`.
+3. I read `executor-profile.md`.
+
+## 1. Round 0: understand and translate, with the user
+
+1. **I explore the project:** structure, conventions, build, test and run commands, sources of truth (contracts, schema, API), existing `AGENTS.md` and `CLAUDE.md`.
+2. **I agree with the user:** I propose the plan and ask closed questions (AskUserQuestion) about the decisions that change the work. Domain values, names and formats are settled here, not in the lanes.
+3. **I turn the agreement into files:**
+   - `tmp/pi-rod/project.md`: structure, conventions with one example each, build, test and run commands, sources of truth, and the rules from `AGENTS.md` and `CLAUDE.md` that also apply to pi. No rules about git or the working method: those are already in `executor-prompt.md`.
+   - **Missing shared contracts:** interfaces, DTOs, schema and migrations, API and page contracts. On an existing project I point to the ones that exist and write only the rest. They also hold every value that depends on the environment: where today's date comes from (clock and time zone), ports, URLs, development credentials.
+   - **Missing verification tools:** test data, smoke tests, E2E tests, consistency queries. I run them before launching: they must pass on the examples and fail where the work is missing.
+   - **Cross-cutting infrastructure:** compose, networks, proxies, shared configuration. I write it myself.
+4. Contracts, tests and infrastructure stay mine during the rounds too: a lane doesn't change them, it asks.
+
+## 2. Lanes and rounds
+
+- At most 4 lanes per round, with disjoint file scopes. Each lane is a module, or a small slice, that one command can verify.
+- No lane depends on another lane in the same round. Dependent work goes to the next round: for example the pages after the APIs, if I check them on the real stack.
+- I keep the parts that need judgement: design choices, contracts, infrastructure, changes that cut across many files.
+- Before the first round I show the user the lanes, their scopes, the rounds with their dependencies and the expected duration, then I proceed.
+
+## 3. Briefs
+
+`common.md` holds only what applies to every lane in the round: contracts in force, decisions taken, what the other lanes are doing. Each brief is saved as `tmp/pi-rod/brief/<X>-<name>.md` and follows this template:
+
+```markdown
+# Lane <X> · <name>
+
+## Goal
+<One or two sentences: what must exist at the end and what it is for.>
+
+## Scope
+You may create or modify only these files:
+- `<path/file>` (new)
+- `<path/file>` (existing: only <function or section>)
+
+## Read first
+- `<contract>` §<n> — <what you'll find there>
+- `<example-file>` — imitate its structure and style
+- `<test>` — the tests that must pass; do not modify them
+
+## What to do
+1. <steps in order, with the decisions already made: names, signatures, paths, formats, values>
+
+## Watch out
+- <only the traps of this task: from the executor profile and from exploring the project>
+
+## Completion criteria
+1. <criterion> — `<command>` → <expected result>
+2. <real behaviour> — `<start + curl / E2E / query>` → <expected result>
+3. Everything else still works — `<existing tests>` → green
+```
+
+Before launching, I check the brief point by point:
+
+- [ ] **Decisions already made.** If I wrote "choose", "as you prefer" or "appropriate", I make that decision myself.
+- [ ] **No gaps.** I reread it as the executor: every value, name and format it needs is written here or in a file I name.
+- [ ] **A file to imitate**, existing and of the same kind.
+- [ ] **Criteria are commands** with the expected result, at least one of them on real behaviour.
+- [ ] **Every instruction that matters has a check.** An instruction without a check may be ignored.
+- [ ] **Compatible criteria.** Every criterion must be able to pass with an implementation that honours the contract, not just fail on the skeleton.
+- [ ] **Commands tried.** Every command I put in a brief, a REPLY or a CORRECTION I run first myself, from the repo root. I never write an output or a cause I haven't seen.
+- [ ] **Sequences of actions, not absolute bans** such as "immediately", "only", "nothing else".
+- [ ] **Short:** one screen, without repeating `project.md`.
+
+## 4. Launch and wait
+
+1. Before each round I tell the user the expected duration.
+2. For each lane, with Bash in the background (`run_in_background`):
+   `$S/launch.sh <X> tmp/pi-rod/brief/<X>-<name>.md tmp/pi-rod/brief/common.md`
+3. Together with the lanes I start `$S/wait.sh 1800` in the background. It exits on the first new help request, the first stopped lane or the timeout, and prints the status of every lane.
+4. After handling each event, if lanes are still running, I restart `wait.sh`. The completion notice of `reply.sh` is an event too. I don't poll. `$S/status.sh` shows the overview at any time.
+5. A turn lasts at most `PI_LIMIT` minutes (45 if not configured): when time runs out the script stops the lane and writes `TIME LIMIT EXCEEDED` in the log. I treat it as a blocker.
+6. For a single round I can change the reasoning level or the model: `PI_THINKING=low $S/launch.sh …` or `PI_MODEL=…`.
+
+For each lane I keep track of: goal, verified progress, blocker, open request, number of corrections.
+
+## 5. Events
+
+### Help request (`help/<lane>/Hn.md`)
+
+1. I check the evidence myself, rerunning the commands it cites. The decision is mine.
+2. If the cause lies in something of mine (a gap or contradiction in the brief, contract or tests, a busy resource, a file outside its scope), I fix it before replying. Alternatively I widen the scope explicitly, after making sure no other running lane touches that file.
+3. I write the reply in `tmp/pi-rod/replies/<lane>-Hn.md`:
+   ```
+   REPLY Hn
+   Decision: <exactly one, no alternatives>
+   <if I changed files of mine: which ones and how, in one line>
+   Next action: <what to do>
+   Check: <command> → <expected result>
+   ```
+4. I send it with `$S/reply.sh <lane> <file>`, in the background. The script refuses if the lane is still running. If the lane is carrying on with an assumption (`PROCEEDING ASSUMING`), I prepare the reply, restart `wait.sh` and send it at the end of the turn.
+
+Each request is answered only once. A repeated question counts as the same blocker.
+
+### Stopped lane: review
+
+The REPORT is a list of claims to verify, not a result. I check in this order:
+
+1. **Assumptions made, Open issues and notes at the bottom.** Each one becomes a confirmation or a correction.
+2. **Scope:** with `git status --porcelain` and the diff, no file outside the scope and no modified test.
+3. **Criteria:** I rerun every command myself.
+4. **Code:** I look for the defects listed in the executor profile, especially constants that don't come from the contract and special cases written to make a test pass. Brief instructions without a check I verify in the code, because comments are not proof.
+5. **Real behaviour:** service running, curl, E2E, plus edge cases tried by hand (huge values, malformed input, special characters). A green build is not enough.
+
+### Correction
+
+If I find a problem, I first decide whose cause it is. If it is in my contract or my tests, I fix them first. Then I write `tmp/pi-rod/replies/<lane>-Cn.md`:
+```
+CORRECTION
+Observed problem: <with the command and the output that show it>
+Next action: <what to do>
+Check: <command> → <expected result>
+```
+and send it with `reply.sh`.
+
+After **2 ineffective corrections on the same blocker** I change approach: I diagnose, narrow the task, or solve the smallest hard part myself. Renaming the blocker doesn't reset the count. Before I take over, the lane must be stopped. Then I hand the work back with a message that says what I changed.
+
+## 6. Wrap-up
+
+1. I verify every final criterion myself: build, tests, smoke, E2E, full stack running, search for leftovers. `Status: DONE` is only the signal to start verifying.
+2. I write the summary for the user:
+   - outcome and the checks run, each with its result;
+   - for each lane: help requests (justified or not), corrections, assumptions, bugs found only in review, and whether the cause was the brief or contract, or the executor;
+   - open limitations.
+
+   I don't commit.
+3. If I observed executor behaviour that would change how I write a brief or check a result, I propose an entry for `executor-profile.md` to the user, saying where I observed it and with which model. I write it only with the user's approval.
