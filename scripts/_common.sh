@@ -19,14 +19,14 @@ require_model() {
 }
 
 # pi arguments shared by every call: no skills, extensions or repo context files
-# (AGENTS.md, CLAUDE.md); the executor prompt and the counter come from the skill.
+# (AGENTS.md, CLAUDE.md, …); the executor prompt and the counter come from the skill.
 pi_args() {
   args=()
   [ -n "${PI_AGENT_DIR:-}" ] && args+=(--agent-dir "$PI_AGENT_DIR")
   args+=(--no-skills --no-extensions --no-context-files
          --model "$PI_MODEL" --thinking "$PI_THINKING"
          --append-system-prompt "$skill/executor-prompt.md"
-         -e "$skill/extensions/counter.ts")
+         -e "$skill/extensions/meter.ts")
 }
 
 # pi renames its own process to "pi", so its arguments can't be seen with pgrep -f.
@@ -68,7 +68,7 @@ run_pi() {
   log="$workdir/log/$lane.log"
   # variables the lane uses to ask for help and to reread the brief (see executor-prompt.md)
   export PI_ROD_HELP="$workdir/help/$lane" ASK="$skill/scripts/ask.sh" BRIEF="$workdir/sent/$lane.md"
-  # for the counter (extensions/counter.ts): start of the turn and limit in minutes
+  # for the counter (extensions/meter.ts): start of the turn and limit in minutes
   export PI_ROD_START=$(date +%s) PI_LIMIT
   cd "$root" || return 1
   pi_args

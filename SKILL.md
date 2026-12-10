@@ -1,6 +1,6 @@
 ---
 name: pi-rod
-description: Directing pi lanes. Claude agrees the work with the user, writes contracts and briefs, answers help requests and verifies; the code is written by up to 4 parallel pi lanes running a local model. For new and existing projects. Started only by the user with /pi-rod.
+description: Directing pi lanes. The master agrees the work with the user, writes contracts and briefs, answers help requests and verifies; the code is written by up to 4 parallel pi lanes running a local model. For new and existing projects. Started only by the user with /pi-rod.
 disable-model-invocation: true
 ---
 
@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 pi writes the code with the configured model. I agree with the user on what to do, write contracts and briefs, answer help requests and verify. The user decides. Quality depends on two things I own: briefs with no gaps, whose checks fail when the work is wrong, and a review that doesn't trust green.
 
-**Constraints that always apply:** no commit, push or PR unless explicitly asked; no Claude signature in commits; local only, never touching origin or upstream; new branches only if the user asks for them.
+**Constraints that always apply:** no commit, push or PR unless explicitly asked; no AI or agent signature in commits; local only, never touching origin or upstream; new branches only if the user asks for them.
 
 **Language:** everything written for the lanes (`project.md`, briefs, replies, corrections) is in English, whatever language the user speaks.
 
@@ -32,9 +32,9 @@ pi writes the code with the configured model. I agree with the user on what to d
 ## 1. Start: understand, then plan with the user
 
 1. **What the user has already said.** I collect what the user has said in this conversation that matters for the work: goal, constraints, decisions taken, ideas rejected. These are inputs, not approval of a plan.
-2. **I explore the project:** structure, conventions, build, test and run commands, sources of truth (contracts, schema, API), existing `AGENTS.md` and `CLAUDE.md`.
+2. **I explore the project:** structure, conventions, build, test and run commands, sources of truth (contracts, schema, API), existing agent context files (`AGENTS.md`, `CLAUDE.md`, …).
 3. **Does the request fit the project?** I check it against the architecture, conventions and sources of truth. If it conflicts with them or duplicates something that already exists, I tell the user before planning.
-4. **Is the goal clear?** I must be able to state in two sentences what the result is, what is out of scope and how we will know it is done. Where I can't, I ask the user closed questions (AskUserQuestion). Domain values, names and formats are settled here, not in the lanes.
+4. **Is the goal clear?** I must be able to state in two sentences what the result is, what is out of scope and how we will know it is done. Where I can't, I ask the user closed questions (multiple choice, with my question tool if I have one). Domain values, names and formats are settled here, not in the lanes.
 5. **Plan and approval.** Before changing any file in the repo and before launching any lane, I send the user a plan and wait for their explicit approval, even if the work was discussed earlier in the conversation. If the user's last message has open questions, I answer them first.
    The plan is written for a person: clear prose, plain words, technical terms only where needed, no commands or code. It covers:
    - **What we are doing and why:** the result the user will see, and the main choices with their reasons.
@@ -44,7 +44,7 @@ pi writes the code with the configured model. I agree with the user on what to d
 
    Any later change to the plan (new lane, different scope, new contract) goes back to the user before I act on it.
 6. **I turn the approved plan into files:**
-   - `tmp/pi-rod/project.md`: structure, conventions with one example each, build, test and run commands, sources of truth, and the rules from `AGENTS.md` and `CLAUDE.md` that also apply to pi. No rules about git or the working method: those are already in `executor-prompt.md`.
+   - `tmp/pi-rod/project.md`: structure, conventions with one example each, build, test and run commands, sources of truth, and the rules from the agent context files that also apply to pi. No rules about git or the working method: those are already in `executor-prompt.md`.
    - **Missing shared contracts:** interfaces, DTOs, schema and migrations, API and page contracts. On an existing project I point to the ones that exist and write only the rest. They also hold every value that depends on the environment: where today's date comes from (clock and time zone), ports, URLs, development credentials.
    - **Missing verification tools:** test data, smoke tests, E2E tests, consistency queries. I run them before launching: they must pass on the examples and fail where the work is missing.
    - **Cross-cutting infrastructure:** compose, networks, proxies, shared configuration. I write it myself.
@@ -103,10 +103,10 @@ Before launching, I check the brief point by point:
 ## 4. Launch and wait
 
 1. Before each round I tell the user the expected duration.
-2. For each lane, with Bash in the background (`run_in_background`):
+2. For each lane, as a background command:
    `$S/launch.sh <X> tmp/pi-rod/brief/<X>-<name>.md tmp/pi-rod/brief/common.md`
 3. Together with the lanes I start `$S/wait.sh 1800` in the background. It exits on the first new help request, the first stopped lane or the timeout, and prints the status of every lane.
-4. After handling each event, if lanes are still running, I restart `wait.sh`. The completion notice of `reply.sh` is an event too. I don't poll. `$S/status.sh` shows the overview at any time.
+4. After handling each event, if lanes are still running, I restart `wait.sh`. The completion notice of `reply.sh` is an event too. I don't poll. `$S/status.sh` shows the overview at any time; if my environment doesn't notify me when a background command ends, I check with it instead.
 5. A turn lasts at most `PI_LIMIT` minutes (45 if not configured): when time runs out the script stops the lane and writes `TIME LIMIT EXCEEDED` in the log. I treat it as a blocker.
 6. For a single round I can change the reasoning level or the model: `PI_THINKING=low $S/launch.sh …` or `PI_MODEL=…`.
 
