@@ -11,6 +11,10 @@ lane=$1; brief=$2; common=${3:-}
 if lane_alive "$lane"; then
   echo "ERROR: lane $lane is already running." >&2; exit 2
 fi
+if ls "$workdir/sessions/"*"_$lane.jsonl" >/dev/null 2>&1; then
+  echo "ERROR: lane $lane already has a session in $workdir/sessions. A new lane needs a new name (the next letter); to continue lane $lane use reply.sh." >&2
+  exit 2
+fi
 message="${common:+$(cat "$common")
 
 }$(cat "$brief")"

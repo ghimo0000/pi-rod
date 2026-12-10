@@ -27,7 +27,8 @@ pi writes the code with the configured model. I agree with the user on what to d
 
 1. `$S/check-model.sh` → `OK`. If it fails (missing configuration, 502, timeout) I stop and tell the user: the server is probably down, or `~/.config/pi-rod/config.sh` is missing (see README).
 2. `tmp/` must be ignored by git: if it isn't, I add `tmp/` to `.git/info/exclude`.
-3. I read `executor-profile.md`.
+3. If `tmp/pi-rod/` already holds lanes from earlier work, I ask the user whether it is the same job. If not, I rename it to `tmp/pi-rod-<date>/` and start with an empty one.
+4. I read `executor-profile.md`.
 
 ## 1. Start: understand, then plan with the user
 
