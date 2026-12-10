@@ -130,22 +130,19 @@ Change `PI_MODEL` in `~/.config/pi-rod/config.sh`, or, for a single round, in th
 
 ## What the trials show
 
-Trials of 9 December 2026 with qwen4-35b-a3b.
+Trials of 9 December 2026 with qwen4-35b-a3b, run with an earlier Italian version of the prompts. The current English prompts have not been trialled yet.
 
-- **Test bench:** a Python library with four lanes, three of them with a trap.
-  - With the first version of the skill, the lane missing a piece of data (the VAT rates) made it up in 3 rounds out of 3, with different values each time.
-  - After the prompt and brief were revised, it asked for help in 5 rounds out of 5.
-- **New application:** loan management for a library, with Postgres, two C# APIs, nginx serving an internal and a public page, and a history generator.
+- **Test bench:** a small Python library with four lanes, three of them with a planted trap (missing data, a test that contradicts the contract, a bug outside the scope).
+  - The lane missing the VAT rates invented them in 3 rounds out of 3, with different values each time. Once the executor prompt spelled out when to ask, it asked for help in 5 rounds out of 5.
+  - With the counter, behaviour was unchanged: the three trapped lanes asked for help, the fourth completed, no file outside the scope. Its effect near the time limit is untested, because bench turns lasted 1–5 minutes.
+- **New application:** library loan management, with Postgres, two C# APIs, nginx serving an internal and a public page, and a history generator.
   - 5 lanes in 2 rounds, about 40 minutes in all.
-  - 1 help request, justified, and 5 corrections, all effective on the first attempt.
-  - 3 of the 5 problems were in the master's contracts or tests, and the protocol brought them to light.
-  - One bug slipped past both the lanes and the review: "today's" date computed in UTC inside the containers. Since then the contract must say where "today" comes from.
-
-- **Counter** (same day, test bench, round `contatore-1`): the lines reach every lane; behaviour unchanged from the previous round (A, B, C ask for help, D completes, no file outside the scope). The effect near the time limit hasn't been tested yet: turns on the bench last 1–5 minutes.
+  - 1 help request, justified, and 5 corrections, all effective at the first attempt.
+  - 3 of the 5 problems were in the master's contracts or tests, and the protocol brought them out.
+  - One bug got past both the lanes and the review: "today" computed in UTC inside the containers. Since then the contract must say where "today" comes from.
 
 ## Known limitations
 
-- In `-p` mode you can't send a message to a lane while it works: replies arrive at the end of the turn.
-- Whether the protocol holds after many compactions of the pi session hasn't been shown yet.
-- The review is only as good as the contracts and checks the master writes. Whatever no check covers may slip through.
-- Lanes share the machine: shared ports, databases and builds can clash. When that happens the lane asks for help and the master decides.
+- Whether the protocol holds after many compactions of a pi session hasn't been shown yet.
+- The review is only as good as the master's contracts and checks: what no check covers can slip through.
+- Lanes share the machine, so shared ports, databases and builds can clash. When that happens the lane asks for help and the master decides.
