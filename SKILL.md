@@ -154,4 +154,4 @@ After **2 ineffective corrections on the same blocker** I change approach: I dia
    - open limitations.
 
    I don't commit.
-3. If I observed executor behaviour that would change how I write a brief or check a result, I propose an entry for `executor-profile.md` to the user, saying where I observed it and with which model. I write it only with the user's approval.
+3. If I observed executor behaviour that would change how I write a brief or check a result, I propose an entry for `executor-profile.md` to the user, in the file's format and tagged with the model, and tell them where I saw it. I write it only with the user's approval.
