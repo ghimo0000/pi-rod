@@ -18,11 +18,12 @@ In Claude Code, from the project folder:
 /pi-rod <what you want to do>
 ```
 
-or ask to work "via pi", "with qwen" or "with the local model".
+The skill never starts on its own: you decide when to use it.
 
-1. **Round 0: getting on the same page.** Claude explores the project, proposes a plan and asks you closed questions about the decisions that are yours to make. Then it turns the agreement into contracts, tests and notes for pi.
-2. **Lane rounds.** Before starting, Claude shows you how the work is split and how long it will take. The lanes work in parallel, each on its own files.
-3. **Wrap-up.** Claude verifies everything first-hand (build, tests, running services, browser) and gives you a summary: outcome, checks, problems found and whose cause they were, open limitations.
+1. **Start.** Claude explores the project, proposes a plan and asks you closed questions about the decisions that are yours to make. Then it turns the agreement into contracts, tests and notes for pi.
+2. **Plan.** Before touching the code, Claude sends you a readable plan: what will be done and why, what it prepares itself, what each lane will do and in which order, how long it takes. Nothing starts until you approve it.
+3. **Lane rounds.** The lanes work in parallel, each on its own files.
+4. **Wrap-up.** Claude verifies everything first-hand (build, tests, running services, browser) and gives you a summary: outcome, checks, problems found and whose cause they were, open limitations.
 
 Claude never commits: the changes stay in your folder for you to review.
 
