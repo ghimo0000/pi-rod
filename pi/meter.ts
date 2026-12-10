@@ -1,7 +1,7 @@
 // Counter for pi-rod lanes (idea from the Freehand paper, arXiv 2612.02442).
 // After every tool call it appends to the result a line of plain numbers, with no advice:
 //   [counter] step 12 · context 41k/128k (32%) · 9 min elapsed of 45
-// Time starts at PI_ROD_START (epoch seconds, set by run_pi in _common.sh);
+// Time starts at PI_ROD_START (epoch seconds, set by run_pi in scripts/_common.sh);
 // the limit is PI_LIMIT minutes, the same one that triggers the watchdog.
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 

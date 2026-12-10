@@ -25,8 +25,8 @@ pi_args() {
   [ -n "${PI_AGENT_DIR:-}" ] && args+=(--agent-dir "$PI_AGENT_DIR")
   args+=(--no-skills --no-extensions --no-context-files
          --model "$PI_MODEL" --thinking "$PI_THINKING"
-         --append-system-prompt "$skill/executor-prompt.md"
-         -e "$skill/extensions/meter.ts")
+         --append-system-prompt "$skill/pi/executor-prompt.md"
+         -e "$skill/pi/meter.ts")
 }
 
 # pi renames its own process to "pi", so its arguments can't be seen with pgrep -f.
@@ -66,9 +66,9 @@ run_pi() {
   fi
   mkdir -p "$workdir/log" "$workdir/sessions" "$workdir/pid" "$workdir/sent" "$workdir/help/$lane"
   log="$workdir/log/$lane.log"
-  # variables the lane uses to ask for help and to reread the brief (see executor-prompt.md)
-  export PI_ROD_HELP="$workdir/help/$lane" ASK="$skill/scripts/ask.sh" BRIEF="$workdir/sent/$lane.md"
-  # for the counter (extensions/meter.ts): start of the turn and limit in minutes
+  # variables the lane uses to ask for help and to reread the brief (see pi/executor-prompt.md)
+  export PI_ROD_HELP="$workdir/help/$lane" ASK="$skill/pi/ask.sh" BRIEF="$workdir/sent/$lane.md"
+  # for the counter (pi/meter.ts): start of the turn and limit in minutes
   export PI_ROD_START=$(date +%s) PI_LIMIT
   cd "$root" || return 1
   pi_args

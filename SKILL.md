@@ -18,7 +18,7 @@ pi writes the code with the configured model. I agree with the user on what to d
 
 | Where | What | Who |
 |---|---|---|
-| system prompt: `executor-prompt.md` | role, fixed rules (git, `tmp/`), when and how to ask for help, REPORT format | the skill (fixed) |
+| system prompt: `pi/executor-prompt.md` | role, fixed rules (git, `tmp/`), when and how to ask for help, REPORT format | the skill (fixed) |
 | system prompt: `tmp/pi-rod/project.md` | project conventions and commands | me, once per project |
 | first message: `tmp/pi-rod/brief/common.md` | context for the round | me, every round |
 | first message: the lane's brief | the task | me, for each lane |
@@ -44,7 +44,7 @@ pi writes the code with the configured model. I agree with the user on what to d
 
    Any later change to the plan (new lane, different scope, new contract) goes back to the user before I act on it.
 6. **I turn the approved plan into files:**
-   - `tmp/pi-rod/project.md`: structure, conventions with one example each, build, test and run commands, sources of truth, and the rules from the agent context files that also apply to pi. No rules about git or the working method: those are already in `executor-prompt.md`.
+   - `tmp/pi-rod/project.md`: structure, conventions with one example each, build, test and run commands, sources of truth, and the rules from the agent context files that also apply to pi. No rules about git or the working method: those are already in `pi/executor-prompt.md`.
    - **Missing shared contracts:** interfaces, DTOs, schema and migrations, API and page contracts. On an existing project I point to the ones that exist and write only the rest. They also hold every value that depends on the environment: where today's date comes from (clock and time zone), ports, URLs, development credentials.
    - **Missing verification tools:** test data, smoke tests, E2E tests, consistency queries. I run them before launching: they must pass on the examples and fail where the work is missing.
    - **Cross-cutting infrastructure:** compose, networks, proxies, shared configuration. I write it myself.

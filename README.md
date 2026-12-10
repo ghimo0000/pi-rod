@@ -54,7 +54,7 @@ The master never commits: the changes stay in your folder for you to review.
 
 | Where | What | Written by |
 |---|---|---|
-| system prompt: `executor-prompt.md` | role, fixed rules (no git writes, temporary files in `tmp/`), when to ask for help, report format | the skill |
+| system prompt: `pi/executor-prompt.md` | role, fixed rules (no git writes, temporary files in `tmp/`), when to ask for help, report format | the skill |
 | system prompt: `tmp/pi-rod/project.md` | project conventions, commands and sources of truth | the master, once per project |
 | first message: `tmp/pi-rod/brief/common.md` | context for the round | the master |
 | first message: the lane's brief | the task | the master |
@@ -107,22 +107,24 @@ report before the limit. Only numbers, no advice: the idea comes from the *meter
 
 ## Skill files
 
+The main folder and `scripts/` are for people and the master; `pi/` holds everything pi receives.
+
 | File | For | Purpose |
 |---|---|---|
 | `README.md` | people | this document |
 | `SKILL.md` | master | the operating procedure: phases, commands, brief template, reply templates, review checks |
 | `executor-profile.md` | master | how the executor behaves: what it does well, where it goes wrong, how to prevent it in the brief and catch it in review. Each entry says which model it was observed with |
-| `executor-prompt.md` | pi | the lanes' system prompt |
 | `config.example.sh` | people | template for `~/.config/pi-rod/config.sh` |
 | `scripts/launch.sh` | master | starts a lane with its brief |
 | `scripts/reply.sh` | master | resumes a stopped lane with a REPLY or a CORRECTION |
 | `scripts/wait.sh` | master | waits for the first event (help request, stopped lane, timeout) without polling |
 | `scripts/status.sh` | master | overview of all lanes |
 | `scripts/trace.sh` | master | what the lanes did, one line per step, read from pi's sessions |
-| `scripts/ask.sh` | pi | sends a help request, numbered and written atomically |
 | `scripts/check-model.sh` | everyone | checks that pi and the model respond |
 | `scripts/_common.sh` | scripts | configuration, pi arguments, time limit |
-| `extensions/meter.ts` | pi | extension loaded in every lane: after each command it appends a `[counter]` line with step, context used and minutes elapsed out of `PI_LIMIT` |
+| `pi/executor-prompt.md` | pi | the lanes' system prompt |
+| `pi/meter.ts` | pi | extension loaded in every lane: after each command it appends a `[counter]` line with step, context used and minutes elapsed out of `PI_LIMIT` |
+| `pi/ask.sh` | pi | sends a help request, numbered and written atomically |
 
 In the project the skill works only in `tmp/pi-rod/`, which is excluded from git via `.git/info/exclude`: `project.md`, briefs, replies, logs, pi sessions, help requests.
 

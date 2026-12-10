@@ -2,7 +2,7 @@
 # Starts a pi lane in -p mode with a named session and waits for the end of the turn.
 # usage: launch.sh <lane> <brief-file> [common-file]
 #   - the lane's first message is: common context + brief. A copy is kept in tmp/pi-rod/sent/<lane>.md
-#   - system prompt: the skill's executor-prompt.md + tmp/pi-rod/project.md (required)
+#   - system prompt: the skill's pi/executor-prompt.md + tmp/pi-rod/project.md (required)
 #   - configuration: ~/.config/pi-rod/config.sh (PI_MODEL, PI_THINKING, PI_LIMIT, PI_AGENT_DIR)
 set -u
 source "$(dirname "$0")/_common.sh"

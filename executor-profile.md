@@ -1,6 +1,6 @@
 # Executor profile
 
-How the executor behaves under `executor-prompt.md`. Read before writing briefs and before reviewing. Entries were observed on the model in brackets; on any other model treat them as hypotheses.
+How the executor behaves under `pi/executor-prompt.md`. Read before writing briefs and before reviewing. Entries were observed on the model in brackets; on any other model treat them as hypotheses.
 
 ## Strengths
 
