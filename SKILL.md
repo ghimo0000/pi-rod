@@ -107,7 +107,7 @@ Before launching, I check the brief point by point:
    `$S/launch.sh <X> tmp/pi-rod/brief/<X>-<name>.md tmp/pi-rod/brief/common.md`
 3. Together with the lanes I start `$S/wait.sh 1800` in the background. It exits on the first new help request, the first stopped lane or the timeout, and prints the status of every lane.
 4. After handling each event, if lanes are still running, I restart `wait.sh`. The completion notice of `reply.sh` is an event too. I don't poll. `$S/status.sh` shows the overview at any time; if my environment doesn't notify me when a background command ends, I check with it instead.
-5. A turn lasts at most `PI_LIMIT` minutes (45 if not configured): when time runs out the script stops the lane and writes `TIME LIMIT EXCEEDED` in the log. I treat it as a blocker.
+5. A turn lasts at most `PI_LIMIT` minutes (45 if not configured): when time runs out the script stops the lane and writes `TIME LIMIT EXCEEDED` in the log. I treat it as a blocker. `$S/trace.sh -n 30 <X>` shows what a lane did, one line per step, including where it stopped. I read it when a lane hits the limit or a help request lacks evidence, never to follow the lanes.
 6. For a single round I can change the reasoning level or the model: `PI_THINKING=low $S/launch.sh …` or `PI_MODEL=…`.
 
 For each lane I keep track of: goal, verified progress, blocker, open request, number of corrections.

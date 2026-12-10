@@ -47,6 +47,7 @@ The master never commits: the changes stay in your folder for you to review.
 - **Help requests.** When a piece of data is missing, when brief, contract and tests contradict each other, when the cause of an error lies outside its files (a busy port or a stopped service included), or when the same error survives two attempts, the lane doesn't decide alone. It writes a request to `tmp/pi-rod/help/<lane>/Hn.md` and ends its turn, or carries on stating its assumption.
 - **Replies.** The master replies by resuming the lane's session (`REPLY Hn`), with all its context. If it finds a problem during review it sends a `CORRECTION`. After two ineffective corrections on the same point it changes approach.
 - **Counter.** At the end of every command result the lane sees a line of plain numbers: step, context used, minutes elapsed out of the turn limit. It helps the lane avoid being cut off by the limit before writing its report. See [Counter](#counter).
+- **Trace.** `scripts/trace.sh` turns pi's session files into one line per event: messages received, commands, text written by the model, failed commands. It writes nothing. The lane's log holds only its final answer, so for a lane cut off by the limit the trace is the only record of what it did.
 - **Report.** Every turn ends with a fixed-format `REPORT`: status, files changed, result of each criterion, requests, assumptions, open issues. The master treats it as a list of claims to verify.
 
 ### What pi sees
@@ -117,6 +118,7 @@ report before the limit. Only numbers, no advice: the idea comes from the *meter
 | `scripts/reply.sh` | master | resumes a stopped lane with a REPLY or a CORRECTION |
 | `scripts/wait.sh` | master | waits for the first event (help request, stopped lane, timeout) without polling |
 | `scripts/status.sh` | master | overview of all lanes |
+| `scripts/trace.sh` | master | what the lanes did, one line per step, read from pi's sessions |
 | `scripts/ask.sh` | pi | sends a help request, numbered and written atomically |
 | `scripts/check-model.sh` | everyone | checks that pi and the model respond |
 | `scripts/_common.sh` | scripts | configuration, pi arguments, time limit |
