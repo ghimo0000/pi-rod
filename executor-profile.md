@@ -16,5 +16,6 @@ How the executor behaves under `pi/executor-prompt.md`. Read before writing brie
 | Ignores instructions that have no check, and the code comment claims otherwise. | Every instruction that matters has a check. | Comments are not proof: verify unchecked instructions in the code. |
 | Obeys absolute orders literally ("immediately", "only", "nothing else"), even leaving known-wrong code. | Write the sequence of actions, not bans. Same for REPLY and CORRECTION. | — |
 | Green build that fails at runtime (SQL aliases, untyped nulls, missing root component, integer overflow). | At least one criterion on real behaviour: running service, curl, page. | Own smoke and E2E tests plus hand-tried edge cases; in queries check aliases, units, time zones, join double counts. |
+| Leaves bugs in code paths its test data never reach (e.g. the tail of an unrolled loop, on sizes that are a multiple of the block), with every check green. | Test data that goes through every path: sizes off the block, empty, one element. | Build a made-up input that goes through each path the diff adds. |
 
 All failure modes observed on qwen4-35b-a3b.
