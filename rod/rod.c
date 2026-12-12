@@ -542,10 +542,16 @@ static int sync_clone(const char *lane, const char *head, const char *why) {
         /* writes the new files; refuses if the lane changed one of them meanwhile */
         if (git(lane, path(fmt("run/%s.index", lane)), NULL, "read-tree", "-m", "-u", work, result, NULL) == 0) {
             gitout(lane, NULL, "reset", "-q", head, NULL);
-            /* a stopped lane's last turn is now measured from the new base */
-            if (!lane_pid(lane) && ref(fmt("refs/lanes/%s", lane)))
+            /* A stopped lane's last turn is now measured from the new base. Only the
+             * turn moves there: what the master changed in the clone after the turn
+             * stays outside it, so that publish lists it as the master's. */
+            char *last = lane_pid(lane) ? NULL : ref(fmt("refs/lanes/%s", lane));
+            if (last) {
+                char *turn_tree = merge(was, head, last, &conflicts);
                 gitout(HIST, NULL, "update-ref", fmt("refs/lanes/%s", lane),
-                       commit(result, head, fmt("lane %s", lane), "last turn, on the new base"), NULL);
+                       commit(turn_tree ? turn_tree : result, head, fmt("lane %s", lane),
+                              "last turn, on the new base"), NULL);
+            }
             if (why)
                 board_add("rod", lane, "SYNC", "-",
                           fmt("SYNC\n%s These files changed in your copy:\n%s\n", why, changed(was, head)));
