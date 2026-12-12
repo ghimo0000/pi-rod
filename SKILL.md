@@ -119,12 +119,12 @@ Before launching, I check the brief point by point:
 ## 4. Launch and wait
 
 1. Before each round I tell the user the expected duration.
-2. For each lane, as a background command:
+2. For each lane (the command returns at once, the turn runs on its own):
    `$S/rod launch <X> tmp/pi-rod/brief/<X>-<name>.md tmp/pi-rod/brief/common.md`
 3. Together with the lanes I start `$S/rod wait 1800` in the background. It exits on the first events for me (help request, end of a turn, a copy that couldn't be updated) or at the timeout, and prints the status of every lane.
 4. After handling each event, if lanes are still running, I restart `rod wait`. I don't poll. `$S/rod status` shows the overview at any time.
 5. A turn lasts at most `PI_LIMIT` minutes (45 if not configured): then rod stops the lane and its EXIT says `limit`. I treat it as a blocker. `$S/trace.sh -n 30 <X>` shows what a lane did, one line per step, including where it stopped. I read it when a lane hits the limit or a help request lacks evidence, never to follow the lanes.
-6. If a turn was cut by a failure outside the lane (model server down), I resume it with a message starting with `RESUME`, sent like a reply.
+6. If a turn was cut by a failure outside the lane (model server down, `rod status` says `interrupted`), I resume it with a message starting with `RESUME`, sent like a reply.
 7. If I change my own files while lanes run (a contract, a check), `$S/rod sync` brings the change into their copies. To tell a running lane something it must know now, I send a message starting with `NOTE`: it reads it after its next command.
 8. For a single round I can change the reasoning level or the model: `PI_THINKING=low $S/rod launch …` or `PI_MODEL=…`.
 
@@ -144,7 +144,7 @@ For each lane I keep track of: goal, verified progress, blocker, open request, n
    Next action: <what to do>
    Check: <command> → <expected result>
    ```
-4. I send it with `$S/rod send <lane> <file>`, in the background. rod refuses if the lane is still running. If the lane is carrying on with an assumption (`PROCEEDING ASSUMING`), I prepare the reply, restart `rod wait` and send it at the end of the turn.
+4. I send it with `$S/rod send <lane> <file>`. rod refuses if the lane is still running. If the lane is carrying on with an assumption (`PROCEEDING ASSUMING`), I prepare the reply, restart `rod wait` and send it at the end of the turn.
 
 Each request is answered only once. A repeated question counts as the same blocker.
 

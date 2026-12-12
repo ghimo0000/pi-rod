@@ -578,8 +578,12 @@ static char *brief_file(const char *lane) {
     return "";
 }
 
-/* Runs one turn of pi in the lane's clone, at most PI_LIMIT minutes, then
- * records the clone and writes EXIT on the board with pi's answer. */
+/* Starts one turn of pi in the lane's clone and returns at once. The turn goes
+ * on in a process of its own, detached from the caller: the master's shell or
+ * tool may stop a long command (Claude Code stops a background command after
+ * 30 minutes), and that must not stop the lane. That process, whose pid is in
+ * run/<lane>.pid, runs pi for at most PI_LIMIT minutes, then records the clone
+ * and writes EXIT on the board with pi's answer. */
 static int turn(const char *lane, const char *label, const char *text) {
     char *project = path("project.md"), *log = path(fmt("log/%s.log", lane));
     int limit = getenv("PI_LIMIT") ? atoi(getenv("PI_LIMIT")) : 0, status, limited = 0;
@@ -596,10 +600,23 @@ static int turn(const char *lane, const char *label, const char *text) {
     off_t from = lseek(fd, 0, SEEK_END);
     board_add(lane, "master", "START", "-", NULL);
 
+    pid_t turn_pid = fork();
+    if (turn_pid < 0) die("fork: %s", strerror(errno));
+    if (turn_pid > 0) {
+        spit(path(fmt("run/%s.pid", lane)), fmt("%d\n", turn_pid));
+        printf("Lane %s: turn started (%s). `rod wait` reports its end.\n", lane, label);
+        return 0;
+    }
+    /* the turn's own process: a session of its own, rod's errors in the lane's log */
+    setsid();
+    int null = open("/dev/null", O_RDONLY);
+    dup2(null, 0);
+    dup2(fd, 1);
+    dup2(fd, 2);
+
     pid_t pid = fork();
     if (pid < 0) die("fork: %s", strerror(errno));
     if (pid == 0) {
-        int null = open("/dev/null", O_RDONLY);
         dup2(null, 0);
         dup2(fd, 1);
         dup2(fd, 2);
@@ -618,8 +635,6 @@ static int turn(const char *lane, const char *label, const char *text) {
               path("sessions"), "--session-id", lane, "--", text, (char *)NULL);
         _exit(127);
     }
-    spit(path(fmt("run/%s.pid", lane)), fmt("%d\n", pid));
-
     /* waits for pi, stopping it at the time limit */
     for (int waited = 0; waitpid(pid, &status, WNOHANG) == 0; waited++) {
         if (waited == limit * 60) {
@@ -647,7 +662,7 @@ static int turn(const char *lane, const char *label, const char *text) {
            commit(clone_tree(lane), head, fmt("lane %s", lane), "last turn"), NULL);
     unlock();
     board_add(lane, "master", "EXIT", limited ? "limit" : fmt("%d", code), answer);
-    return code;
+    exit(code);
 }
 
 /* =============================== Commands ================================ */
@@ -745,10 +760,18 @@ static int cmd_status(void) {
     if (n == 0) printf("no lanes\n");
     for (int i = 0; i < n; i++) {
         const char *lane = names[i];
-        struct msg *exit = NULL;
-        for (int j = 0; j < count; j++)
-            if (!strcmp(m[j].from, lane) && !strcmp(m[j].type, "EXIT")) exit = &m[j];
-        char *state = lane_pid(lane) ? "RUNNING" : exit ? fmt("stopped (exit %s)", exit->arg) : "not started";
+        struct msg *exit = NULL, *start = NULL;
+        for (int j = 0; j < count; j++) {
+            if (strcmp(m[j].from, lane)) continue;
+            if (!strcmp(m[j].type, "EXIT")) exit = &m[j];
+            if (!strcmp(m[j].type, "START")) start = &m[j];
+        }
+        /* a turn whose process died without writing EXIT (killed, machine restarted) */
+        int cut = start && (!exit || exit->seq < start->seq);
+        char *state = lane_pid(lane)  ? "RUNNING"
+                      : cut           ? fmt("interrupted: its turn has no end, see %s", path(fmt("log/%s.log", lane)))
+                      : exit          ? fmt("stopped (exit %s)", exit->arg)
+                                      : "not started";
         char *at = gitout(lane, NULL, "rev-parse", "HEAD", NULL);
         printf("### %s — %s — report: %s — clone %s\n", lane, state, exit ? declared(body(exit)) : "none",
                head && !strcmp(at, head) ? "on the base" : "behind the base");
@@ -903,7 +926,7 @@ static int cmd_drop(const char *lane) {
 static void usage(void) {
     fprintf(stderr,
             "usage: rod <command>   (relative paths start from the project folder)\n"
-            "  launch X <brief> [common]  clone the base, run lane X's first turn\n"
+            "  launch X <brief> [common]  clone the base, start lane X's first turn\n"
             "  send X <file>              REPLY Hn, CORRECTION, RESUME: resume X; NOTE: tell X now\n"
             "  wait [seconds]             wait for the next events for the master (default 1800)\n"
             "  status                     lanes, reports, help requests\n"
