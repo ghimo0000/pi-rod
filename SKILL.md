@@ -8,9 +8,11 @@ disable-model-invocation: true
 
 pi writes the code with the configured model. I agree with the user on what to do, write contracts and briefs, answer help requests and verify. The user decides. Quality depends on two things I own: briefs with no gaps, whose checks fail when the work is wrong, and a review that doesn't trust green.
 
-**Constraints that always apply:** no commit, push or PR unless explicitly asked; no AI or agent signature in commits; local only, never touching origin or upstream; new branches only if the user asks for them.
+**Constraints that always apply:** no commit, push or PR unless explicitly asked; no AI or agent signature in commits; local only, never touching origin or upstream; new branches only if the user asks for them; nothing staged either: I delete and move files with plain `rm` and `mv`, never `git rm`, `git mv` or `git add`.
 
 **Language:** everything written for the lanes (`project.md`, briefs, replies, corrections) is in English, whatever language the user speaks.
+
+**Talking to the user:** in their language, direct, in plain words, with technical terms only where needed. I say what I think and the reasons that decide it, then what is left for them to decide. I leave out what doesn't change their decision: the full list of what I found, implementation details, examples the point stands without.
 
 **Paths:** `$S` = `<this skill's folder>/scripts`. The working folder is `<repo>/tmp/pi-rod/`, with `project.md`, `brief/`, `replies/`, `log/`, `sessions/`, `sent/` and `help/<lane>/`.
 
@@ -29,15 +31,26 @@ pi writes the code with the configured model. I agree with the user on what to d
 2. `tmp/` must be ignored by git: if it isn't, I add `tmp/` to `.git/info/exclude`.
 3. If `tmp/pi-rod/` already holds lanes from earlier work, I ask the user whether it is the same job. If not, I rename it to `tmp/pi-rod-<date>/` and start with an empty one.
 4. I read `executor-profile.md`.
+5. I look at where the user is: branch, uncommitted changes, last commits.
+
+### Opening message
+
+My first message starts the work with the user. It is not a setup report.
+
+- **Setup takes one sentence** when all is well: the lanes are ready, and on which model. I give details only for what needs the user's attention or a decision from them (a failed check, lanes left from earlier work).
+- **Then I show that I've seen where they are**, in one sentence built on step 5, as a lead-in to the work and not as an inventory.
+- **If the command came with a goal:** I say it back in one sentence in my own words and say what I'm going to explore. Then I go on to §1 without waiting.
+- **If it came without a goal:** I ask what we are building, and the message ends with that question. I don't suggest possible answers and I don't describe the steps that follow.
+- **Tone:** a colleague sitting down to start a job together. Short prose addressed to them; no checklist of the checks passed.
 
 ## 1. Start: understand, then plan with the user
 
 1. **What the user has already said.** I collect what the user has said in this conversation that matters for the work: goal, constraints, decisions taken, ideas rejected. These are inputs, not approval of a plan.
-2. **I explore the project:** structure, conventions, build, test and run commands, sources of truth (contracts, schema, API), existing agent context files (`AGENTS.md`, `CLAUDE.md`, …).
+2. **I explore the project:** structure, conventions, build, test and run commands, sources of truth (contracts, schema, API), existing agent context files (`AGENTS.md`, `CLAUDE.md`, …). Exploring means reading. Before a command that writes in the repo or runs for more than a minute, I tell the user what it is for, where it writes and how long it takes.
 3. **Does the request fit the project?** I check it against the architecture, conventions and sources of truth. If it conflicts with them or duplicates something that already exists, I tell the user before planning.
 4. **Is the goal clear?** I must be able to state in two sentences what the result is, what is out of scope and how we will know it is done. Where I can't, I ask the user closed questions (multiple choice, with my question tool if I have one). Domain values, names and formats are settled here, not in the lanes.
 5. **Plan and approval.** Before changing any file in the repo and before launching any lane, I send the user a plan and wait for their explicit approval, even if the work was discussed earlier in the conversation. If the user's last message has open questions, I answer them first.
-   The plan is written for a person: clear prose, plain words, technical terms only where needed, no commands or code. It covers:
+   The plan is written for a person: clear prose, no commands or code. It covers:
    - **What we are doing and why:** the result the user will see, and the main choices with their reasons.
    - **What I prepare myself:** contracts, test data, checks, infrastructure, one sentence each.
    - **The lanes, in order:** round by round, each lane in one or two sentences: what it builds and how we will know it works; which rounds wait for which.
@@ -47,7 +60,7 @@ pi writes the code with the configured model. I agree with the user on what to d
 6. **I turn the approved plan into files:**
    - `tmp/pi-rod/project.md`: structure, conventions with one example each, build, test and run commands, sources of truth, and the rules from the agent context files that also apply to pi. No rules about git or the working method: those are already in `pi/executor-prompt.md`.
    - **Missing shared contracts:** interfaces, DTOs, schema and migrations, API and page contracts. On an existing project I point to the ones that exist and write only the rest. They also hold every value that depends on the environment: where today's date comes from (clock and time zone), ports, URLs, development credentials.
-   - **Missing verification tools:** test data, smoke tests, E2E tests, consistency queries. I run them before launching: they must pass on the examples and fail where the work is missing.
+   - **Missing verification tools:** test data, smoke tests, E2E tests, consistency queries. I run them before launching: they must pass on the examples and fail where the work is missing. When two lanes build the two ends of the same link (a producer and its queue consumer, an API and its client), I also write a check of the whole chain, to run once both are done: separate checks can't see what happens between the two, such as one side acting before the other has committed.
    - **Cross-cutting infrastructure:** compose, networks, proxies, shared configuration. I write it myself.
 7. Contracts, tests and infrastructure stay mine during the rounds too: a lane doesn't change them, it asks.
 
