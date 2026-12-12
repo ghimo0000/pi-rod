@@ -14,7 +14,9 @@ pi writes the code with the configured model. I agree with the user on what to d
 
 **Talking to the user:** in their language, direct, in plain words, with technical terms only where needed. I say what I think and the reasons that decide it, then what is left for them to decide. I leave out what doesn't change their decision: the full list of what I found, implementation details, examples the point stands without.
 
-**Paths:** `$S` = `<this skill's folder>/scripts`. The working folder is `<repo>/tmp/pi-rod/`, with `project.md`, `brief/`, `replies/`, `log/`, `sessions/`, `sent/` and `help/<lane>/`.
+**Paths:** `$S` = `<this skill's folder>/scripts`. The working folder is `<repo>/tmp/pi-rod/`: mine are `project.md`, `brief/`, `replies/` and the checks; `$S/rod` keeps there the board (`board`, `msg/`), the lanes' copies (`lanes/<X>/`), its history (`git/`), `log/` and `sessions/`.
+
+**Lanes and base.** Each lane works in its own copy of the repo, `tmp/pi-rod/lanes/<X>/`. What I accept enters the repo only when I publish it, and reaches at once the copies of the other lanes, even while they run.
 
 **What pi receives.** Each piece of information lives in one place only: briefs never repeat the help protocol or the report format.
 
@@ -118,17 +120,19 @@ Before launching, I check the brief point by point:
 
 1. Before each round I tell the user the expected duration.
 2. For each lane, as a background command:
-   `$S/launch.sh <X> tmp/pi-rod/brief/<X>-<name>.md tmp/pi-rod/brief/common.md`
-3. Together with the lanes I start `$S/wait.sh 1800` in the background. It exits on the first new help request, the first stopped lane or the timeout, and prints the status of every lane.
-4. After handling each event, if lanes are still running, I restart `wait.sh`. The completion notice of `reply.sh` is an event too. I don't poll. `$S/status.sh` shows the overview at any time; if my environment doesn't notify me when a background command ends, I check with it instead.
-5. A turn lasts at most `PI_LIMIT` minutes (45 if not configured): when time runs out the script stops the lane and writes `TIME LIMIT EXCEEDED` in the log. I treat it as a blocker. `$S/trace.sh -n 30 <X>` shows what a lane did, one line per step, including where it stopped. I read it when a lane hits the limit or a help request lacks evidence, never to follow the lanes.
-6. For a single round I can change the reasoning level or the model: `PI_THINKING=low $S/launch.sh …` or `PI_MODEL=…`.
+   `$S/rod launch <X> tmp/pi-rod/brief/<X>-<name>.md tmp/pi-rod/brief/common.md`
+3. Together with the lanes I start `$S/rod wait 1800` in the background. It exits on the first events for me (help request, end of a turn, a copy that couldn't be updated) or at the timeout, and prints the status of every lane.
+4. After handling each event, if lanes are still running, I restart `rod wait`. I don't poll. `$S/rod status` shows the overview at any time.
+5. A turn lasts at most `PI_LIMIT` minutes (45 if not configured): then rod stops the lane and its EXIT says `limit`. I treat it as a blocker. `$S/trace.sh -n 30 <X>` shows what a lane did, one line per step, including where it stopped. I read it when a lane hits the limit or a help request lacks evidence, never to follow the lanes.
+6. If a turn was cut by a failure outside the lane (model server down), I resume it with a message starting with `RESUME`, sent like a reply.
+7. If I change my own files while lanes run (a contract, a check), `$S/rod sync` brings the change into their copies. To tell a running lane something it must know now, I send a message starting with `NOTE`: it reads it after its next command.
+8. For a single round I can change the reasoning level or the model: `PI_THINKING=low $S/rod launch …` or `PI_MODEL=…`.
 
 For each lane I keep track of: goal, verified progress, blocker, open request, number of corrections.
 
 ## 5. Events
 
-### Help request (`help/<lane>/Hn.md`)
+### Help request (`HELP Hn`)
 
 1. I check the evidence myself, rerunning the commands it cites. The decision is mine.
 2. If the cause lies in something of mine (a gap or contradiction in the brief, contract or tests, a busy resource, a file outside its scope), I fix it before replying. Alternatively I widen the scope explicitly, after making sure no other running lane touches that file.
@@ -140,19 +144,20 @@ For each lane I keep track of: goal, verified progress, blocker, open request, n
    Next action: <what to do>
    Check: <command> → <expected result>
    ```
-4. I send it with `$S/reply.sh <lane> <file>`, in the background. The script refuses if the lane is still running. If the lane is carrying on with an assumption (`PROCEEDING ASSUMING`), I prepare the reply, restart `wait.sh` and send it at the end of the turn.
+4. I send it with `$S/rod send <lane> <file>`, in the background. rod refuses if the lane is still running. If the lane is carrying on with an assumption (`PROCEEDING ASSUMING`), I prepare the reply, restart `rod wait` and send it at the end of the turn.
 
 Each request is answered only once. A repeated question counts as the same blocker.
 
 ### Stopped lane: review
 
-The REPORT is a list of claims to verify, not a result. I check in this order:
+The REPORT is a list of claims to verify, not a result. I check in the lane's copy, in this order:
 
 1. **Assumptions made, Open issues and notes at the bottom.** Each one becomes a confirmation or a correction.
-2. **Scope:** with `git status --porcelain` and the diff, no file outside the scope and no modified test.
+2. **Scope:** `$S/rod diff <X>` lists exactly the files the lane changed (`-p` for the diff). No file outside the scope, no contract or check modified.
 3. **Criteria:** I rerun every command myself.
 4. **Code:** I look for the defects listed in the executor profile, especially constants that don't come from the contract and special cases written to make a test pass. Brief instructions without a check I verify in the code, because comments are not proof.
 5. **Real behaviour:** service running, curl, E2E, plus edge cases tried by hand (huge values, malformed input, special characters). A green build is not enough.
+6. **Publish:** `$S/rod publish <X>` brings the work into the repo and into the other lanes' copies. If rod reports a collision with what is already published, I decide how to resolve it. rod records as mine every change I make to the lane's code, and lists them when I publish.
 
 ### Correction
 
@@ -163,16 +168,16 @@ Observed problem: <with the command and the output that show it>
 Next action: <what to do>
 Check: <command> → <expected result>
 ```
-and send it with `reply.sh`.
+and send it with `rod send`.
 
 After **2 ineffective corrections on the same blocker** I change approach: I diagnose, narrow the task, or solve the smallest hard part myself. Renaming the blocker doesn't reset the count. Before I take over, the lane must be stopped. Then I hand the work back with a message that says what I changed.
 
 ## 6. Wrap-up
 
-1. I verify every final criterion myself: build, tests, smoke, E2E, full stack running, search for leftovers. `Status: DONE` is only the signal to start verifying.
+1. With every lane published, I verify every final criterion myself in the repo: build, tests, smoke, E2E, full stack running, search for leftovers. `Status: DONE` is only the signal to start verifying. Then `$S/rod drop <X>` deletes each lane's copy.
 2. I write the summary for the user:
    - outcome and the checks run, each with its result;
-   - for each lane: help requests (justified or not), corrections, assumptions, bugs found only in review, and whether the cause was the brief or contract, or the executor;
+   - for each lane: help requests (justified or not), corrections, the changes I made to its code myself (`$S/rod log` shows them), assumptions, bugs found only in review, and whether the cause was the brief or contract, or the executor;
    - open limitations.
 
    I don't commit.
