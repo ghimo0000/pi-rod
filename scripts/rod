@@ -11,6 +11,12 @@ if [ "${1:-}" = pi ]; then
   exec pi "${args[@]}" "$@"
 fi
 
+# the project is found from the current folder: from inside the skill it would be the skill itself
+if [ "$(cd "$root" && pwd -P)" = "$(cd "$skill" && pwd -P)" ]; then
+  echo "rod: the current folder is in the skill, not in the project: cd to the project folder first" >&2
+  exit 1
+fi
+
 if [ ! -x "$skill/rod/rod" ] || [ "$skill/rod/rod.c" -nt "$skill/rod/rod" ] || [ ! -e "$skill/rod/ask" ]; then
   make -s -C "$skill/rod" >&2 || exit 1
 fi

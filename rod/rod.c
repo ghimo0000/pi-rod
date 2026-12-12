@@ -107,6 +107,12 @@ static int exists(const char *p) {
     return stat(p, &st) == 0;
 }
 
+/* A file named on the command line. A relative path starts from the project folder, not
+ * from the current one: the master's shell may have moved into a lane's clone. */
+static char *arg_file(const char *name) {
+    return name[0] == '/' ? (char *)name : fmt("%s/%s", Root, name);
+}
+
 static char *read_all(FILE *fp) {
     size_t len = 0, cap = 4096, r;
     char *buf = malloc(cap);
@@ -251,9 +257,10 @@ static char *gitout(const char *where, const char *index, ...) {
     return chomp(out);
 }
 
-/* the commit a ref points to, or NULL */
+/* the commit a ref points to, or NULL (also before the first launch, when there is no history) */
 static char *ref(const char *name) {
     char *out;
+    if (!exists(path("git"))) return NULL;
     if (git(HIST, NULL, &out, "rev-parse", "-q", "--verify", fmt("%s^{commit}", name), NULL) != 0)
         return NULL;
     return chomp(out);
@@ -651,8 +658,8 @@ static int cmd_launch(const char *lane, const char *brief, const char *common) {
     if (has_session(lane))
         die("lane %s already has a session: a new lane needs a new name; to continue lane %s use rod send",
             lane, lane);
-    char *b = slurp(brief), *c = common ? slurp(common) : "";
-    if (!b || !c) die("can't read %s", !b ? brief : common);
+    char *b = slurp(arg_file(brief)), *c = common ? slurp(arg_file(common)) : "";
+    if (!b || !c) die("can't read %s", arg_file(!b ? brief : common));
     char *text = common ? fmt("%s\n\n%s", c, b) : b;
 
     lock();
@@ -665,8 +672,8 @@ static int cmd_launch(const char *lane, const char *brief, const char *common) {
 }
 
 static int cmd_send(const char *lane, const char *file) {
-    char *text = slurp(file), type[16] = "", *arg = "-";
-    if (!text) die("can't read %s", file);
+    char *text = slurp(arg_file(file)), type[16] = "", *arg = "-";
+    if (!text) die("can't read %s", arg_file(file));
     if (!exists(clone_dir(lane))) die("lane %s doesn't exist", lane);
     sscanf(text, "%15s", type);
 
@@ -895,7 +902,7 @@ static int cmd_drop(const char *lane) {
 
 static void usage(void) {
     fprintf(stderr,
-            "usage: rod <command>\n"
+            "usage: rod <command>   (relative paths start from the project folder)\n"
             "  launch X <brief> [common]  clone the base, run lane X's first turn\n"
             "  send X <file>              REPLY Hn, CORRECTION, RESUME: resume X; NOTE: tell X now\n"
             "  wait [seconds]             wait for the next events for the master (default 1800)\n"
