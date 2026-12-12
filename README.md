@@ -132,19 +132,6 @@ In the project the skill works only in `tmp/pi-rod/`, which is excluded from git
 
 Change `PI_MODEL` in `~/.config/pi-rod/config.sh`, or, for a single round, in the environment. The protocol doesn't depend on the model. The executor profile, on the other hand, was observed on specific models: with a new model its entries are hypotheses. Run a few trial rounds on a repo with known traps (a missing piece of data, a test that contradicts the contract, a bug outside the scope) before using it on a real project, then update the profile.
 
-## What the trials show
-
-Trials of 9 December 2026 with qwen4-35b-a3b, run with an earlier Italian version of the prompts. The current English prompts have not been trialled yet.
-
-- **Test bench:** a small Python library with four lanes, three of them with a planted trap (missing data, a test that contradicts the contract, a bug outside the scope).
-  - The lane missing the VAT rates invented them in 3 rounds out of 3, with different values each time. Once the executor prompt spelled out when to ask, it asked for help in 5 rounds out of 5.
-  - With the counter, behaviour was unchanged: the three trapped lanes asked for help, the fourth completed, no file outside the scope. Its effect near the time limit is untested, because bench turns lasted 1–5 minutes.
-- **New application:** library loan management, with Postgres, two C# APIs, nginx serving an internal and a public page, and a history generator.
-  - 5 lanes in 2 rounds, about 40 minutes in all.
-  - 1 help request, justified, and 5 corrections, all effective at the first attempt.
-  - 3 of the 5 problems were in the master's contracts or tests, and the protocol brought them out.
-  - One bug got past both the lanes and the review: "today" computed in UTC inside the containers. Since then the contract must say where "today" comes from.
-
 ## Known limitations
 
 - Whether the protocol holds after many compactions of a pi session hasn't been shown yet.
