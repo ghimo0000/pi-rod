@@ -25,8 +25,11 @@
  * PUBLISH. When the master accepts a lane's work, rod merges it into the
  * base, writes it into the real tree, and at once brings every other clone up
  * to the new base, running lanes included. Each lane reads which files changed
- * and adapts. If a lane's work collides with the base, rod changes nothing
- * and tells the master: what to do is the master's decision.
+ * and adapts. If a lane's work collides with the base, rod leaves its clone
+ * as it is and tells the master: what to do is the master's decision. When
+ * the master publishes such a lane, rod brings the clone onto the base with
+ * both versions of each colliding file between conflict markers, for the
+ * master to settle there before publishing again.
  *
  * BOARD. Every event is one line of tmp/pi-rod/board, the text of the message
  * in tmp/pi-rod/msg/<seq>:
@@ -280,8 +283,10 @@ static char *commit(const char *tree, const char *parent, const char *author, co
 }
 
 /* Three-way merge of two commits that share `base`. Returns the resulting
- * tree, or NULL on a collision, with the files involved in *conflicts. */
-static char *merge(const char *base, const char *ours, const char *theirs, char **conflicts) {
+ * tree, or NULL on a collision, with the files involved in *conflicts and,
+ * if `marked` isn't NULL, in *marked the tree that holds both versions of
+ * those files between conflict markers. */
+static char *merge(const char *base, const char *ours, const char *theirs, char **conflicts, char **marked) {
     char *out;
     int status = git(HIST, NULL, &out, "merge-tree", "--write-tree", "--name-only", "--no-messages",
                      fmt("--merge-base=%s", base), ours, theirs, NULL);
@@ -290,6 +295,7 @@ static char *merge(const char *base, const char *ours, const char *theirs, char 
     if (status == 0) return out;
     if (status == 1) {
         *conflicts = nl ? nl + 1 : "";
+        if (marked) *marked = out;
         return NULL;
     }
     die("git merge-tree failed");
@@ -532,7 +538,7 @@ static int sync_clone(const char *lane, const char *head, const char *why) {
         char *work = clone_tree(lane), *result = tree_of(head), *conflicts, *wip = NULL;
         if (strcmp(work, tree_of(was)) != 0) {
             wip = commit(work, was, fmt("lane %s", lane), "work in progress");
-            if (!(result = merge(was, head, wip, &conflicts))) {
+            if (!(result = merge(was, head, wip, &conflicts, NULL))) {
                 board_add("rod", "master", "SYNC", lane,
                           fmt("Lane %s's clone was not updated: its work collides with the base in:\n%s",
                               lane, conflicts));
@@ -547,7 +553,7 @@ static int sync_clone(const char *lane, const char *head, const char *why) {
              * stays outside it, so that publish lists it as the master's. */
             char *last = lane_pid(lane) ? NULL : ref(fmt("refs/lanes/%s", lane));
             if (last) {
-                char *turn_tree = merge(was, head, last, &conflicts);
+                char *turn_tree = merge(was, head, last, &conflicts, NULL);
                 gitout(HIST, NULL, "update-ref", fmt("refs/lanes/%s", lane),
                        commit(turn_tree ? turn_tree : result, head, fmt("lane %s", lane),
                               "last turn, on the new base"), NULL);
@@ -856,10 +862,37 @@ static int cmd_diff(const char *lane, int patch) {
     return 0;
 }
 
+/* the start of the message of a lane's turn that rod moved onto the base
+ * with its collisions marked; the files involved follow, one per line */
+#define MARKED "last turn, on the new base, with conflict markers in:\n"
+
+/* A publish that collides: the clone moves onto the base, with both versions
+ * of each colliding file between conflict markers, and the master settles
+ * them there. The turn is recorded with its markers: what the master changes
+ * in the clone after that stays the master's. */
+static void mark_collision(const char *lane, const char *was, const char *head, const char *last,
+                           const char *marked, const char *conflicts) {
+    char *now = clone_tree(lane), *in_clone = (char *)marked, *ignored;
+    if (strcmp(now, tree_of(last)) != 0) {
+        char *edited = commit(now, last, "master", fmt("changes of the master in lane %s's clone", lane));
+        char *tree = merge(was, head, edited, &ignored, &in_clone);
+        if (tree) in_clone = tree;
+    }
+    if (git(lane, path(fmt("run/%s.index", lane)), NULL, "read-tree", "-m", "-u", now, in_clone, NULL) != 0)
+        die("lane %s's work collides with the base in:\n%sNothing was published.", lane, conflicts);
+    gitout(lane, NULL, "reset", "-q", head, NULL);
+    gitout(HIST, NULL, "update-ref", fmt("refs/lanes/%s", lane),
+           commit(marked, head, fmt("lane %s", lane), fmt(MARKED "%s", conflicts)), NULL);
+    die("lane %s's work collides with the base in:\n%sNothing was published. rod brought lane %s's clone "
+        "onto the base and wrote both versions into those files, between <<<<<<< (the base's) and "
+        ">>>>>>> (the lane's): settle them in the clone, check, and publish again.",
+        lane, conflicts, lane);
+}
+
 /* Merges a stopped lane's work into the base and the real tree, then brings
  * every clone up to the new base. */
 static int cmd_publish(const char *lane) {
-    char *conflicts;
+    char *conflicts, *marked;
     if (!exists(clone_dir(lane))) die("lane %s doesn't exist", lane);
     if (lane_pid(lane)) die("lane %s is still running: wait for its turn to end", lane);
     lock();
@@ -867,16 +900,25 @@ static int cmd_publish(const char *lane) {
     if (!last) die("lane %s hasn't finished a turn yet", lane);
     char *head = base_record(), *was = gitout(lane, NULL, "rev-parse", "HEAD", NULL);
 
+    /* after a collision, every file involved must be settled first */
+    char *message = gitout(HIST, NULL, "log", "-1", "--format=%B", last, NULL);
+    if (!strncmp(message, MARKED, strlen(MARKED)))
+        for (char *file = strtok(message + strlen(MARKED), "\n"); file; file = strtok(NULL, "\n")) {
+            char *text = slurp(fmt("%s/%s", clone_dir(lane), file));
+            if (text && (!strncmp(text, "<<<<<<< ", 8) || strstr(text, "\n<<<<<<< ") || strstr(text, "\n>>>>>>> ")))
+                die("%s in lane %s's clone still has conflict markers: nothing was published", file, lane);
+        }
+
     /* the lane's work, merged on top of the base */
-    char *tree = merge(was, head, last, &conflicts);
-    if (!tree) die("lane %s's work collides with the base in:\n%sNothing was published.", lane, conflicts);
+    char *tree = merge(was, head, last, &conflicts, &marked);
+    if (!tree) mark_collision(lane, was, head, last, marked, conflicts);
     char *top = commit(tree, head, fmt("lane %s", lane), "published");
 
     /* then what the master changed in the clone after the lane's turn */
     char *now = clone_tree(lane), *mine = "";
     if (strcmp(now, tree_of(last)) != 0) {
         char *edited = commit(now, last, "master", fmt("changes of the master in lane %s's clone", lane));
-        if (!(tree = merge(last, top, edited, &conflicts)))
+        if (!(tree = merge(last, top, edited, &conflicts, NULL)))
             die("the master's changes in lane %s's clone collide with the base in:\n%sNothing was published.",
                 lane, conflicts);
         mine = changed(last, now);

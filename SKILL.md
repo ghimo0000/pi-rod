@@ -157,7 +157,7 @@ The REPORT is a list of claims to verify, not a result. I check in the lane's co
 3. **Criteria:** I rerun every command myself.
 4. **Code:** I look for the defects listed in the executor profile, especially constants that don't come from the contract and special cases written to make a test pass. Brief instructions without a check I verify in the code, because comments are not proof.
 5. **Real behaviour:** service running, curl, E2E, plus edge cases tried by hand (huge values, malformed input, special characters). A green build is not enough.
-6. **Publish:** `$S/rod publish <X>` brings the work into the repo and into the other lanes' copies. If rod reports a collision with what is already published, I decide how to resolve it. rod records as mine every change I make to the lane's code, and lists them when I publish.
+6. **Publish:** `$S/rod publish <X>` brings the work into the repo and into the other lanes' copies. If the lane's work collides with what is already published, rod writes both versions into the lane's copy, between conflict markers: I settle them there, myself or with a CORRECTION to the lane, rerun the checks and publish again. rod records as mine every change I make to the lane's code, and lists them when I publish.
 
 ### Correction
 
