@@ -9,7 +9,7 @@
 # Reasoning level: off, minimal, low, medium, high, xhigh
 : "${PI_THINKING:=high}"
 
-# Maximum minutes per lane turn: past this, the script stops the lane
+# Maximum minutes per lane turn: past this, rod stops the lane
 : "${PI_LIMIT:=45}"
 
 # pi configuration folder, if it isn't the default one (~/.pi/agent)

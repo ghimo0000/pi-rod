@@ -64,13 +64,13 @@ My first message starts the work with the user. It is not a setup report.
    - **Missing shared contracts:** interfaces, DTOs, schema and migrations, API and page contracts. On an existing project I point to the ones that exist and write only the rest. They also hold every value that depends on the environment: where today's date comes from (clock and time zone), ports, URLs, development credentials.
    - **Missing verification tools:** test data, smoke tests, E2E tests, consistency queries. I run them before launching: they must pass on the examples and fail where the work is missing. When two lanes build the two ends of the same link (a producer and its queue consumer, an API and its client), I also write a check of the whole chain, to run once both are done: separate checks can't see what happens between the two, such as one side acting before the other has committed.
    - **Cross-cutting infrastructure:** compose, networks, proxies, shared configuration. I write it myself.
-7. Contracts, tests and infrastructure stay mine during the rounds too: a lane doesn't change them, it asks.
+7. Contracts, my checks and infrastructure stay mine during the rounds too: a lane doesn't change them, it asks. Each lane writes its own tests, in a test file of its scope.
 
 ## 2. Lanes and rounds
 
-- At most 4 lanes per round, with disjoint file scopes. Each lane is a module, or a small slice, that one command can verify.
+- At most 4 lanes per round, with disjoint scopes: separate files, or separate functions or sections of one file. Code that two lanes add goes in places far apart in the file: rod merges the lanes' work when I publish it, and code added at the same spot collides. Each lane is a module, or a small slice, that one command can verify.
 - No lane depends on another lane in the same round. Dependent work goes to the next round: for example the pages after the APIs, if I check them on the real stack.
-- I keep the parts that need judgement: design choices, contracts, infrastructure, changes that cut across many files.
+- I keep what the lanes share: contracts, infrastructure, changes that cut across many files, and every value, name and format seen from outside a lane's scope. How a lane builds its part inside its scope is the lane's choice: approach, internal structure, helper functions, internal names, tuning constants. Its tests and my checks judge the result.
 
 ## 3. Briefs
 
@@ -86,14 +86,18 @@ My first message starts the work with the user. It is not a setup report.
 You may create or modify only these files:
 - `<path/file>` (new)
 - `<path/file>` (existing: only <function or section>)
+- `<path/test-file>` (new: your tests)
 
 ## Read first
 - `<contract>` §<n> — <what you'll find there>
 - `<example-file>` — imitate its structure and style
 - `<test>` — the tests that must pass; do not modify them
 
-## What to do
-1. <steps in order, with the decisions already made: names, signatures, paths, formats, values>
+## Fixed
+- <what the rest of the project relies on: names, signatures, paths, formats, values, behaviour in every case including defaults and missing inputs>
+
+## Yours to decide
+- <the choices inside the scope left to the lane: approach, internal structure, helpers, internal names, constants; a hint of where to start, if useful, marked as a hint>
 
 ## Watch out
 - <only the traps of this task: from the executor profile and from exploring the project>
@@ -101,16 +105,17 @@ You may create or modify only these files:
 ## Completion criteria
 1. <criterion> — `<command>` → <expected result>
 2. <real behaviour> — `<start + curl / E2E / query>` → <expected result>
-3. Everything else still works — `<existing tests>` → green
+3. Your tests — `<command running the lane's test file>` → green, with a test for each point under Fixed
+4. Everything else still works — `<existing tests>` → green
 ```
 
 Before launching, I check the brief point by point:
 
-- [ ] **Decisions already made.** If I wrote "choose", "as you prefer" or "appropriate", I make that decision myself.
-- [ ] **No gaps.** I reread it as the executor: every value, name and format it needs is written here or in a file I name.
+- [ ] **Fixed and yours.** Every value, name and format seen from outside the scope is under Fixed, decided: if I wrote "choose", "as you prefer" or "appropriate" there, I decide it myself. How the lane builds inside its scope goes under Yours to decide, not as steps.
+- [ ] **No gaps in Fixed.** I reread it as the executor: every value, name and format seen from outside the scope is written here or in a file I name.
 - [ ] **A file to imitate**, existing and of the same kind.
 - [ ] **Criteria are commands** with the expected result, at least one of them on real behaviour.
-- [ ] **Every instruction that matters has a check.** An instruction without a check may be ignored.
+- [ ] **Every point under Fixed has a check:** one of mine, or a test the lane writes. An instruction without a check may be ignored.
 - [ ] **Compatible criteria.** Every criterion must be able to pass with an implementation that honours the contract, not just fail on the skeleton.
 - [ ] **Commands tried.** Every command I put in a brief, a REPLY or a CORRECTION I run first myself, from the repo root. I never write an output or a cause I haven't seen.
 - [ ] **Sequences of actions, not absolute bans** such as "immediately", "only", "nothing else".
@@ -152,9 +157,9 @@ Each request is answered only once. A repeated question counts as the same block
 
 The REPORT is a list of claims to verify, not a result. I check in the lane's copy, in this order:
 
-1. **Assumptions made, Open issues and notes at the bottom.** Each one becomes a confirmation or a correction.
+1. **Choices made, Assumptions made, Open issues and notes at the bottom.** Each assumption or issue becomes a confirmation or a correction; a choice is the lane's, unless it changes something under Fixed.
 2. **Scope:** `$S/rod diff <X>` lists exactly the files the lane changed (`-p` for the diff). No file outside the scope, no contract or check modified.
-3. **Criteria:** I rerun every command myself.
+3. **Criteria:** I rerun every command myself. The lane's tests must cover each point under Fixed, defaults and missing inputs included, and fail when I break the code on purpose.
 4. **Code:** I look for the defects listed in the executor profile, especially constants that don't come from the contract and special cases written to make a test pass. Brief instructions without a check I verify in the code, because comments are not proof.
 5. **Real behaviour:** service running, curl, E2E, plus edge cases tried by hand (huge values, malformed input, special characters). A green build is not enough.
 6. **Publish:** `$S/rod publish <X>` brings the work into the repo. The other lanes get it at their next turn. If the lane's work collides with what is already published, rod writes both versions into the lane's copy, between conflict markers: I settle them there, myself or with a CORRECTION to the lane, rerun the checks and publish again. rod records as mine every change I make to the lane's code, and lists them when I publish.

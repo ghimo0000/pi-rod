@@ -22,9 +22,9 @@ In your coding agent, from the project folder:
 
 The skill never starts on its own: you decide when to use it.
 
-1. **Start.** The master explores the project, proposes a plan and asks you closed questions about the decisions that are yours to make. Then it turns the agreement into contracts, tests and notes for pi.
-2. **Plan.** Before touching the code, the master sends you a readable plan: what will be done and why, what it prepares itself, what each lane will do and in which order, how long it takes. Nothing starts until you approve it.
-3. **Lane rounds.** The lanes work in parallel, each on its own files, in its own copy of the repository.
+1. **Start.** The master explores the project and asks you closed questions about the decisions that are yours to make.
+2. **Plan.** Before touching the code, the master sends you a readable plan: what will be done and why, what it prepares itself, what each lane will do and in which order, how long it takes. Nothing starts until you approve it. Then it turns the plan into contracts, tests and notes for pi.
+3. **Lane rounds.** The lanes work in parallel, each on its own files or functions, in its own copy of the repository.
 4. **Wrap-up.** The master verifies everything first-hand (build, tests, running services, browser) and gives you a summary: outcome, checks, problems found and whose cause they were, open limitations.
 
 The master never commits: the changes stay in your folder for you to review.
@@ -43,14 +43,14 @@ The master never commits: the changes stay in your folder for you to review.
                    → the master re-verifies everything
 ```
 
-- **A lane is a pi session** started in non-interactive mode (`-p`), with a name. It receives a *brief*: goal, files it may touch, files to read, steps, and completion criteria written as commands with their expected result.
+- **A lane is a pi session** started in non-interactive mode (`-p`), with a name. It receives a *brief*: goal, files it may touch (a test file of its own included), files to read, what is fixed and what is the lane's to decide, and completion criteria written as commands with their expected result.
 - **Help requests.** When a piece of data is missing, when brief, contract and tests contradict each other, when the cause of an error lies outside its files (a busy port or a stopped service included), or when the same error survives two attempts, the lane doesn't decide alone. It sends a request (`Hn`) and ends its turn, or carries on stating its assumption.
 - **Replies.** The master replies by resuming the lane's session (`REPLY Hn`), with all its context. If it finds a problem during review it sends a `CORRECTION`; after two ineffective corrections on the same point it changes approach. A `RESUME` restarts a turn cut by a failure that isn't the lane's, and a `NOTE` reaches a lane while it works, without stopping it.
 - **Counter.** At the end of every command result the lane sees a line of plain numbers: step, context used, minutes elapsed out of the turn limit. It helps the lane avoid being cut off by the limit before writing its report. See [Counter](#counter).
 - **Trace.** `scripts/trace.sh` turns pi's session files into one line per event: messages received, commands, text written by the model, failed commands. It writes nothing. The lane's log holds only its final answer, so for a lane cut off by the limit the trace is the only record of what it did.
-- **Copies and publishing.** Each lane works in its own copy of the repository, an APFS clone: ready in under a second and free on disk, with `node_modules` and builds included. In the copy, `git status` shows only the lane's work. When the master accepts it, it publishes it: the work enters the repository. The other lanes receive it when they start their next turn, not while they work: in a round each lane has its own files and doesn't need the others' work. The master's own changes (a contract, a check) reach the copies at once, running lanes included. Either way the lane sees the changed files in its counter. A private history records who changed what, the master's own corrections included. The repo's `.git` is only read.
+- **Copies and publishing.** Each lane works in its own copy of the repository, an APFS clone: ready in under a second and free on disk, with `node_modules` and builds included. In the copy, `git status` shows only the lane's work. When the master accepts it, it publishes it: the work enters the repository. The other lanes receive it when they start their next turn, not while they work: in a round each lane has its own files or functions and doesn't need the others' work. The master's own changes (a contract, a check) reach the copies at once, running lanes included. Either way the lane sees the changed files in its counter. A private history records who changed what, the master's own corrections included. The repo's `.git` is only read.
 - **Board.** Every event is one line of `tmp/pi-rod/board`: briefs, help requests, replies, ends of turn, publications. The master waits on it, the lanes read their messages in the counter.
-- **Report.** Every turn ends with a fixed-format `REPORT`: status, files changed, result of each criterion, requests, assumptions, open issues. The master treats it as a list of claims to verify.
+- **Report.** Every turn ends with a fixed-format `REPORT`: status, files changed, result of each criterion, requests, choices, assumptions, open issues. The master treats it as a list of claims to verify.
 
 ### What pi sees
 
@@ -63,7 +63,7 @@ The master never commits: the changes stay in your folder for you to review.
 
 Three choices worth noting:
 - **The rules live in the system prompt.** When pi compacts a long session, the first message gets summarized while the system prompt stays intact.
-- **pi is started with `--no-context-files`.** That way it doesn't read the repo's agent context files (`AGENTS.md`, `CLAUDE.md`, …), which in an existing project are written for other agents and may contradict the protocol (for example "commit after every change"). Claude copies whatever is needed into `project.md`. The repo files are left untouched.
+- **pi is started with `--no-context-files`.** That way it doesn't read the repo's agent context files (`AGENTS.md`, `CLAUDE.md`, …), which in an existing project are written for other agents and may contradict the protocol (for example "commit after every change"). The master copies whatever is needed into `project.md`. The repo files are left untouched.
 - **Each rule lives in one place only.** If the same rule appears in two places in different words, the model follows one of them at random.
 
 ### Counter
@@ -136,5 +136,5 @@ Change `PI_MODEL` in `~/.config/pi-rod/config.sh`, or, for a single round, in th
 
 - Whether the protocol holds after many compactions of a pi session hasn't been shown yet.
 - The review is only as good as the master's contracts and checks: what no check covers can slip through.
-- Each lane has its own files, but all share the machine: ports and databases can clash. When that happens the lane asks for help and the master decides.
+- Each lane has its own copy, but all lanes share the machine: ports and databases can clash. When that happens the lane asks for help and the master decides.
 - macOS only for now: the lanes' copies are APFS clones.
