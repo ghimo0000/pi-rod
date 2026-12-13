@@ -16,7 +16,7 @@ pi writes the code with the configured model. I agree with the user on what to d
 
 **Paths:** `$S` = `<this skill's folder>/scripts`. The working folder is `<repo>/tmp/pi-rod/`: mine are `project.md`, `brief/`, `replies/` and the checks; `$S/rod` keeps there the board (`board`, `msg/`), the lanes' copies (`lanes/<X>/`), its history (`git/`), `log/` and `sessions/`.
 
-**Lanes and base.** Each lane works in its own copy of the repo, `tmp/pi-rod/lanes/<X>/`. What I accept enters the repo only when I publish it, and reaches at once the copies of the other lanes, even while they run.
+**Lanes and base.** Each lane works in its own copy of the repo, `tmp/pi-rod/lanes/<X>/`. What I accept enters the repo only when I publish it. A lane's copy moves to the current repo when its next turn starts, or at once when I run `rod sync`.
 
 **What pi receives.** Each piece of information lives in one place only: briefs never repeat the help protocol or the report format.
 
@@ -125,7 +125,7 @@ Before launching, I check the brief point by point:
 4. After handling each event, if lanes are still running, I restart `rod wait`. I don't poll. `$S/rod status` shows the overview at any time.
 5. A turn lasts at most `PI_LIMIT` minutes (45 if not configured): then rod stops the lane and its EXIT says `limit`. I treat it as a blocker. `$S/trace.sh -n 30 <X>` shows what a lane did, one line per step, including where it stopped. I read it when a lane hits the limit or a help request lacks evidence, never to follow the lanes.
 6. If a turn was cut by a failure outside the lane (model server down, `rod status` says `interrupted`), I resume it with a message starting with `RESUME`, sent like a reply.
-7. If I change my own files while lanes run (a contract, a check), `$S/rod sync` brings the change into their copies. To tell a running lane something it must know now, I send a message starting with `NOTE`: it reads it after its next command.
+7. If I change my own files while lanes run (a contract, a check), `$S/rod sync` brings the change into their copies at once, together with whatever I have published since their turn began. To tell a running lane something it must know now, I send a message starting with `NOTE`: it reads it after its next command.
 8. For a single round I can change the reasoning level or the model: `PI_THINKING=low $S/rod launch …` or `PI_MODEL=…`.
 
 For each lane I keep track of: goal, verified progress, blocker, open request, number of corrections.
@@ -157,7 +157,7 @@ The REPORT is a list of claims to verify, not a result. I check in the lane's co
 3. **Criteria:** I rerun every command myself.
 4. **Code:** I look for the defects listed in the executor profile, especially constants that don't come from the contract and special cases written to make a test pass. Brief instructions without a check I verify in the code, because comments are not proof.
 5. **Real behaviour:** service running, curl, E2E, plus edge cases tried by hand (huge values, malformed input, special characters). A green build is not enough.
-6. **Publish:** `$S/rod publish <X>` brings the work into the repo and into the other lanes' copies. If the lane's work collides with what is already published, rod writes both versions into the lane's copy, between conflict markers: I settle them there, myself or with a CORRECTION to the lane, rerun the checks and publish again. rod records as mine every change I make to the lane's code, and lists them when I publish.
+6. **Publish:** `$S/rod publish <X>` brings the work into the repo. The other lanes get it at their next turn. If the lane's work collides with what is already published, rod writes both versions into the lane's copy, between conflict markers: I settle them there, myself or with a CORRECTION to the lane, rerun the checks and publish again. rod records as mine every change I make to the lane's code, and lists them when I publish.
 
 ### Correction
 

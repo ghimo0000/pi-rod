@@ -19,7 +19,7 @@ Project conventions, commands and sources of truth are in the project notes belo
 3. Model new files on the example file the brief names.
 4. A criterion is met only when you have run its command in this turn and read the result.
 5. Each command result ends with a `[counter]` line: step, context used, minutes elapsed out of the turn limit. At the limit the turn is cut off and no report reaches the supervisor, so leave time to run the criteria and write the report. If time runs short, end with `Status: NOT DONE` and say what is missing.
-6. Lines starting with `[board]` reach you while you work: a `NOTE` from the supervisor, or a `SYNC` listing the files that work published by other lanes has just changed in your copy. Reread those files before editing them.
+6. Lines starting with `[board]` reach you while you work: a `NOTE` from the supervisor, or a `SYNC` listing the files that have just changed in your copy: work published by other lanes, or files of the supervisor. Reread those files before editing them.
 
 ## When to ask instead of deciding
 

@@ -23,9 +23,13 @@
  * that changes in the clone after that was done by the master.
  *
  * PUBLISH. When the master accepts a lane's work, rod merges it into the
- * base, writes it into the real tree, and at once brings every other clone up
- * to the new base, running lanes included. Each lane reads which files changed
- * and adapts. If a lane's work collides with the base, rod leaves its clone
+ * base and writes it into the real tree. The other clones stay where they
+ * are: the lanes of a round work on separate files and don't need each
+ * other's work, and a lane that gets it in the middle of a turn has to redo
+ * its checks. A clone moves to the base when its lane starts a turn, and
+ * also while it runs when the master runs `rod sync`: that is how a fix to a
+ * contract or a check reaches a lane at once. Each time the lane reads which
+ * files changed. If a lane's work collides with the base, rod leaves its clone
  * as it is and tells the master: what to do is the master's decision. When
  * the master publishes such a lane, rod brings the clone onto the base with
  * both versions of each colliding file between conflict markers, for the
@@ -43,6 +47,7 @@
  *   START, EXIT lane -> master   a turn starts, ends (EXIT carries pi's answer)
  *   PUBLISH     rod -> all       a lane's work entered the base
  *   SYNC        rod -> lane      the lane's clone moved to a new base
+ *               rod -> master    a lane's clone couldn't move
  *
  * The lane reads NOTE and SYNC in the line the counter (pi/meter.ts) appends
  * to every command result; the master reads the rest with `rod wait`. A lane
@@ -570,12 +575,12 @@ static int sync_clone(const char *lane, const char *head, const char *why) {
     return -1;
 }
 
-/* brings every clone up to the head of the base; the lane `quiet` isn't told */
-static void sync_all(const char *head, const char *why, const char *quiet) {
+/* brings every clone up to the head of the base, running lanes included */
+static void sync_all(const char *head, const char *why) {
     char **names;
     int n = lanes(&names);
     for (int i = 0; i < n; i++)
-        if (sync_clone(names[i], head, quiet && !strcmp(names[i], quiet) ? NULL : why) != 0)
+        if (sync_clone(names[i], head, why) != 0)
             printf("lane %s: clone not updated, see `rod wait`\n", names[i]);
 }
 
@@ -715,6 +720,12 @@ static int cmd_send(const char *lane, const char *file) {
         die("%s must start with REPLY Hn, CORRECTION, RESUME or NOTE", file);
     if (lane_pid(lane)) die("lane %s is still running: wait for its turn to end", lane);
     if (!has_session(lane)) die("no session for lane %s in %s", lane, path("sessions"));
+
+    /* the turn starts from the base: what was published, and what the master changed, meanwhile */
+    lock();
+    if (sync_clone(lane, base_record(), "The base changed since your last turn.") != 0)
+        printf("Lane %s: its clone stays on its old base, see `rod wait`.\n", lane);
+    unlock();
 
     /* a message can answer several requests: one "REPLY Hn" line each */
     if (!strcmp(type, "REPLY")) {
@@ -890,7 +901,8 @@ static void mark_collision(const char *lane, const char *was, const char *head, 
 }
 
 /* Merges a stopped lane's work into the base and the real tree, then brings
- * every clone up to the new base. */
+ * the lane's clone onto the new base. The other clones move at their next
+ * turn, or at `rod sync`. */
 static int cmd_publish(const char *lane) {
     char *conflicts, *marked;
     if (!exists(clone_dir(lane))) die("lane %s doesn't exist", lane);
@@ -937,18 +949,19 @@ static int cmd_publish(const char *lane) {
                   *mine ? "Of these, changed by the master after the lane's turn:\n" : "", mine));
     printf("Published lane %s:\n%s\n", lane, files);
     if (*mine) printf("Changed by the master after the lane's turn:\n%s\n", mine);
-    sync_all(top, fmt("Lane %s's work was published.", lane), lane);
+    if (sync_clone(lane, top, NULL) != 0) printf("lane %s: clone not updated, see `rod wait`\n", lane);
     unlock();
     return 0;
 }
 
-/* records the master's changes in the base and brings every clone up to it */
+/* records the master's changes in the base and brings every clone up to it,
+ * running lanes included: with them, what was published since their turn began */
 static int cmd_sync(void) {
     lock();
     char *was = ref("refs/heads/base"), *head = base_record();
     if (was && !strcmp(was, head)) printf("The real tree has no new changes.\n");
     else printf("Changes of the master recorded:\n%s\n", was ? changed(was, head) : "(first base)");
-    sync_all(head, "The supervisor changed files in the base.", NULL);
+    sync_all(head, "The supervisor brought your copy up to the base.");
     unlock();
     return 0;
 }
@@ -979,8 +992,8 @@ static void usage(void) {
             "  wait [seconds]             wait for the next events for the master (default 1800)\n"
             "  status                     lanes, reports, help requests\n"
             "  diff X [-p]                lane X's work, then the master's changes in its clone\n"
-            "  publish X                  merge X into the base and the real tree, update the clones\n"
-            "  sync                       record the master's changes, update the clones\n"
+            "  publish X                  merge X into the base and the real tree\n"
+            "  sync                       record the master's changes, bring every clone to the base\n"
             "  log                        the history of the base\n"
             "  drop X                     delete lane X's clone\n"
             "  ask                        (lane only) send a help request, text on stdin\n");
