@@ -24,7 +24,7 @@ The skill never starts on its own: you decide when to use it.
 
 1. **Start.** The master explores the project, proposes a plan and asks you closed questions about the decisions that are yours to make. Then it turns the agreement into contracts, tests and notes for pi.
 2. **Plan.** Before touching the code, the master sends you a readable plan: what will be done and why, what it prepares itself, what each lane will do and in which order, how long it takes. Nothing starts until you approve it.
-3. **Lane rounds.** The lanes work in parallel, each on its own files.
+3. **Lane rounds.** The lanes work in parallel, each on its own files, in its own copy of the repository.
 4. **Wrap-up.** The master verifies everything first-hand (build, tests, running services, browser) and gives you a summary: outcome, checks, problems found and whose cause they were, open limitations.
 
 The master never commits: the changes stay in your folder for you to review.
@@ -44,10 +44,12 @@ The master never commits: the changes stay in your folder for you to review.
 ```
 
 - **A lane is a pi session** started in non-interactive mode (`-p`), with a name. It receives a *brief*: goal, files it may touch, files to read, steps, and completion criteria written as commands with their expected result.
-- **Help requests.** When a piece of data is missing, when brief, contract and tests contradict each other, when the cause of an error lies outside its files (a busy port or a stopped service included), or when the same error survives two attempts, the lane doesn't decide alone. It writes a request to `tmp/pi-rod/help/<lane>/Hn.md` and ends its turn, or carries on stating its assumption.
-- **Replies.** The master replies by resuming the lane's session (`REPLY Hn`), with all its context. If it finds a problem during review it sends a `CORRECTION`. After two ineffective corrections on the same point it changes approach.
+- **Help requests.** When a piece of data is missing, when brief, contract and tests contradict each other, when the cause of an error lies outside its files (a busy port or a stopped service included), or when the same error survives two attempts, the lane doesn't decide alone. It sends a request (`Hn`) and ends its turn, or carries on stating its assumption.
+- **Replies.** The master replies by resuming the lane's session (`REPLY Hn`), with all its context. If it finds a problem during review it sends a `CORRECTION`; after two ineffective corrections on the same point it changes approach. A `RESUME` restarts a turn cut by a failure that isn't the lane's, and a `NOTE` reaches a lane while it works, without stopping it.
 - **Counter.** At the end of every command result the lane sees a line of plain numbers: step, context used, minutes elapsed out of the turn limit. It helps the lane avoid being cut off by the limit before writing its report. See [Counter](#counter).
 - **Trace.** `scripts/trace.sh` turns pi's session files into one line per event: messages received, commands, text written by the model, failed commands. It writes nothing. The lane's log holds only its final answer, so for a lane cut off by the limit the trace is the only record of what it did.
+- **Copies and publishing.** Each lane works in its own copy of the repository, an APFS clone: ready in under a second and free on disk, with `node_modules` and builds included. In the copy, `git status` shows only the lane's work. When the master accepts it, it publishes it: the work enters the repository. The other lanes receive it when they start their next turn, not while they work: in a round each lane has its own files and doesn't need the others' work. The master's own changes (a contract, a check) reach the copies at once, running lanes included. Either way the lane sees the changed files in its counter. A private history records who changed what, the master's own corrections included. The repo's `.git` is only read.
+- **Board.** Every event is one line of `tmp/pi-rod/board`: briefs, help requests, replies, ends of turn, publications. The master waits on it, the lanes read their messages in the counter.
 - **Report.** Every turn ends with a fixed-format `REPORT`: status, files changed, result of each criterion, requests, assumptions, open issues. The master treats it as a list of claims to verify.
 
 ### What pi sees
@@ -73,14 +75,15 @@ the lane is stopped and its report is lost. So after every command the lane sees
 
 This tells it how much time and context it has left, so it can wrap up and write its
 report before the limit. Only numbers, no advice: the idea comes from the *meter* in
-[Freehand](https://arxiv.org/abs/2612.02442).
+[Freehand](https://arxiv.org/abs/2612.02442). Below it come the board's messages for the
+lane, when there are any.
 
 ## Requirements
 
 - A coding agent that can load skills (`SKILL.md`), as master.
 - [pi](https://pi.dev/) ≥ 1.8.0 in the `PATH` (on macOS: `brew install pi-coding-agent`).
 - A model pi can reach, for example a local server compatible with the OpenAI API.
-- bash, git. macOS or Linux.
+- macOS on an APFS disk, for the lanes' copies; bash, git and a C compiler (Xcode Command Line Tools).
 
 ## Installation
 
@@ -115,38 +118,23 @@ The main folder and `scripts/` are for people and the master; `pi/` holds everyt
 | `SKILL.md` | master | the operating procedure: phases, commands, brief template, reply templates, review checks |
 | `executor-profile.md` | master | how the executor behaves: what it does well, where it goes wrong, how to prevent it in the brief and catch it in review. Each entry says which model it was observed with |
 | `config.example.sh` | people | template for `~/.config/pi-rod/config.sh` |
-| `scripts/launch.sh` | master | starts a lane with its brief |
-| `scripts/reply.sh` | master | resumes a stopped lane with a REPLY or a CORRECTION |
-| `scripts/wait.sh` | master | waits for the first event (help request, stopped lane, timeout) without polling |
-| `scripts/status.sh` | master | overview of all lanes |
+| `scripts/rod` | master | the switchboard: `launch`, `send`, `wait`, `status`, `diff`, `publish`, `sync`, `log`, `drop` |
+| `rod/rod.c` | scripts | rod itself, one C file: the lanes' copies, the history, the board. `scripts/rod` compiles it when it changes |
 | `scripts/trace.sh` | master | what the lanes did, one line per step, read from pi's sessions |
 | `scripts/check-model.sh` | everyone | checks that pi and the model respond |
-| `scripts/_common.sh` | scripts | configuration, pi arguments, time limit |
+| `scripts/_common.sh` | scripts | configuration, pi arguments |
 | `pi/executor-prompt.md` | pi | the lanes' system prompt |
-| `pi/meter.ts` | pi | extension loaded in every lane: after each command it appends a `[counter]` line with step, context used and minutes elapsed out of `PI_LIMIT` |
-| `pi/ask.sh` | pi | sends a help request, numbered and written atomically |
+| `pi/meter.ts` | pi | extension loaded in every lane: after each command it appends a `[counter]` line with step, context used and minutes elapsed out of `PI_LIMIT`, then the board's messages for the lane |
 
-In the project the skill works only in `tmp/pi-rod/`, which is excluded from git via `.git/info/exclude`: `project.md`, briefs, replies, logs, pi sessions, help requests.
+In the project the skill works only in `tmp/pi-rod/`, which is excluded from git via `.git/info/exclude`: `project.md`, briefs, replies, the board, the lanes' copies, the history, logs, pi sessions.
 
 ## Changing the model
 
 Change `PI_MODEL` in `~/.config/pi-rod/config.sh`, or, for a single round, in the environment. The protocol doesn't depend on the model. The executor profile, on the other hand, was observed on specific models: with a new model its entries are hypotheses. Run a few trial rounds on a repo with known traps (a missing piece of data, a test that contradicts the contract, a bug outside the scope) before using it on a real project, then update the profile.
 
-## What the trials show
-
-Trials of 9 December 2026 with qwen4-35b-a3b, run with an earlier Italian version of the prompts. The current English prompts have not been trialled yet.
-
-- **Test bench:** a small Python library with four lanes, three of them with a planted trap (missing data, a test that contradicts the contract, a bug outside the scope).
-  - The lane missing the VAT rates invented them in 3 rounds out of 3, with different values each time. Once the executor prompt spelled out when to ask, it asked for help in 5 rounds out of 5.
-  - With the counter, behaviour was unchanged: the three trapped lanes asked for help, the fourth completed, no file outside the scope. Its effect near the time limit is untested, because bench turns lasted 1–5 minutes.
-- **New application:** library loan management, with Postgres, two C# APIs, nginx serving an internal and a public page, and a history generator.
-  - 5 lanes in 2 rounds, about 40 minutes in all.
-  - 1 help request, justified, and 5 corrections, all effective at the first attempt.
-  - 3 of the 5 problems were in the master's contracts or tests, and the protocol brought them out.
-  - One bug got past both the lanes and the review: "today" computed in UTC inside the containers. Since then the contract must say where "today" comes from.
-
 ## Known limitations
 
 - Whether the protocol holds after many compactions of a pi session hasn't been shown yet.
 - The review is only as good as the master's contracts and checks: what no check covers can slip through.
-- Lanes share the machine, so shared ports, databases and builds can clash. When that happens the lane asks for help and the master decides.
+- Each lane has its own files, but all share the machine: ports and databases can clash. When that happens the lane asks for help and the master decides.
+- macOS only for now: the lanes' copies are APFS clones.

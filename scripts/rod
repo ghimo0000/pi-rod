@@ -1,0 +1,24 @@
+#!/bin/bash
+# rod, the switchboard of pi-rod (see rod/rod.c). This wrapper reads the configuration,
+# rebuilds rod when its source changed, and runs it.
+# usage: rod <command> … (rod with no arguments lists the commands)
+set -u
+source "$(dirname "$0")/_common.sh"
+
+# rod starts pi through here, so pi's arguments are written only in _common.sh
+if [ "${1:-}" = pi ]; then
+  shift; require_model; pi_args
+  exec pi "${args[@]}" "$@"
+fi
+
+# the project is found from the current folder: from inside the skill it would be the skill itself
+if [ "$(cd "$root" && pwd -P)" = "$(cd "$skill" && pwd -P)" ]; then
+  echo "rod: the current folder is in the skill, not in the project: cd to the project folder first" >&2
+  exit 1
+fi
+
+if [ ! -x "$skill/rod/rod" ] || [ "$skill/rod/rod.c" -nt "$skill/rod/rod" ] || [ ! -e "$skill/rod/ask" ]; then
+  make -s -C "$skill/rod" >&2 || exit 1
+fi
+export PI_MODEL PI_THINKING PI_LIMIT ROD_ROOT="$root" ROD_DIR="$workdir" ROD_SKILL="$skill"
+exec "$skill/rod/rod" "$@"
